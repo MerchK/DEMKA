@@ -1,6 +1,6 @@
 {
   "name": "demo-clipper",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Нарезка моментов из демок CS2",
   "main": "main.js",
   "dependencies": {

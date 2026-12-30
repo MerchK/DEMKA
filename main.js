@@ -3,6 +3,8 @@ const rec = require('./recorder');
 const gamecfg = require('./gamecfg');
 const steam = require('./steam');
 const friends = require('./friends');
+const profile = require('./profileStore');
+const { icons } = require('./icons');
 const setupUpdater = require('./updater');
 let win;
 // Не даём запустить вторую копию: она спорит с первой за файлы кэша (ошибка 0x20)
@@ -74,8 +76,31 @@ ipcMain.handle('parse', async (_e, file) => {
   let r;
   try { r = await parseInWorker(file, me); } catch { r = require('./parser').parseDemo(file, me); } // запасной путь, если поток не запустился
   steam.saveMetaFor(file, r);
+  try { profile.save(file, r, me, matchTime(file)); } catch {}
+  delete r.stats; // в окно статистика идёт отдельно, из сохранённых файлов
   return r;
 });
+
+// Профиль: статистика по разобранным демкам
+const demosDir = () => path.join(app.getPath('userData'), 'demos');
+const matchTime = file => { const m = steam.cached().find(x => file.endsWith(`match_${x.id}.dem`)); return m && m.time ? m.time * 1000 : 0; };
+ipcMain.handle('profile-data', async () => { const me = await steam.me(); return { me, matches: profile.list(me), missing: me ? profile.missing(me, demosDir()).length : 0 }; });
+let scanning = false;
+ipcMain.handle('profile-scan', async e => {
+  const me = await steam.me();
+  if (!me || scanning) return { failed: 0 };
+  scanning = true;
+  let failed = 0;
+  try {
+    const files = profile.missing(me, demosDir());
+    for (let i = 0; i < files.length; i++) {
+      e.sender.send('profile-progress', { i: i + 1, n: files.length });
+      try { const r = await parseInWorker(files[i], me); steam.saveMetaFor(files[i], r); profile.save(files[i], r, me, matchTime(files[i])); } catch { failed++; }
+    }
+  } finally { scanning = false; }
+  return { failed };
+});
+ipcMain.handle('weapon-icons', (_e, keys) => icons(Array.isArray(keys) ? keys : [], gamecfg.gameDir));
 
 // Аватарки Steam. Способы по очереди: API-ключ (если есть steam-key.txt), XML профиля, страница профиля.
 const cache = new Map();
@@ -202,6 +227,10 @@ ipcMain.handle('fr-log', () => shell.showItemInFolder(require('./session').logFi
 ipcMain.handle('fr-show-clip', (_e, file) => { if (friends.clips(OUT()).some(c => c.file === file)) shell.showItemInFolder(file); });
 ipcMain.handle('app-version', () => require('./package.json').version + ' · ' + __dirname);
 const safe = fn => async (_e, ...a) => { try { return (await fn(...a)) || {}; } catch (err) { return { error: err.message }; } };
+ipcMain.handle('fr-like', (_e, friend, id, on) => friends.like(friend, id, on));
+ipcMain.handle('fr-viewed', (_e, friend, id) => friends.viewed(friend, id));
+ipcMain.handle('fr-seen', (_e, friend, time) => friends.seenChat(friend, time));
+ipcMain.handle('fr-moments', () => friends.moments());
 ipcMain.handle('fr-history', safe(async id => ({ list: await friends.history(id) })));
 ipcMain.handle('fr-read', (_e, id) => friends.markRead(id));
 ipcMain.handle('fr-text', safe((id, t) => friends.sendText(id, t)));
@@ -209,7 +238,7 @@ ipcMain.handle('fr-send-clip', safe((id, file) => friends.sendClip(id, file, OUT
 ipcMain.handle('fr-show', (_e, friend, id, mine) => { const p = friends.pathOf(friend, id, mine); if (p) shell.showItemInFolder(p); });
 ipcMain.handle('p2p-request', safe(async (friend, id, sdp, q) => ({ rid: await friends.request(friend, id, sdp, q) })));
 ipcMain.handle('p2p-prepare', safe((friend, id, q) => friends.prepare(friend, id, q)));
-ipcMain.handle('fr-pending', safe(async () => ({ list: await friends.pending() })));
+ipcMain.handle('fr-pending', safe(async () => { friends.syncStates(); return { list: await friends.pending() }; }));
 ipcMain.handle('p2p-answer', (_e, friend, rid, sdp, id) => friends.answer(friend, rid, sdp, id));
 ipcMain.handle('p2p-open', safe((rid, friend, id, size) => friends.openIn(rid, friend, id, size, path.join(OUT(), 'Получено'))));
 ipcMain.handle('p2p-write', safe((rid, buf) => ({ got: friends.write(rid, buf) })));

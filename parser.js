@@ -1,11 +1,13 @@
 const dp = require('@laihoe/demoparser2');
+const W = require('./weaponNames');
+const { compute } = require('./stats');
 const TICK = 64;
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const safe = (f, d) => { try { return f() ?? d; } catch { return d; } };
 const ev = (file, name, pe, oe) => safe(() => dp.parseEvent(file, name, pe, oe), []);
 const human = id => id && id !== '0';
 
-const EVENT_NAMES = ['begin_new_match', 'round_freeze_end', 'round_end', 'player_death', 'player_hurt', 'player_blind', 'hegrenade_detonate', 'flashbang_detonate', 'smokegrenade_detonate', 'molotov_detonate'];
+const EVENT_NAMES = ['begin_new_match', 'round_freeze_end', 'round_end', 'player_death', 'player_hurt', 'player_blind', 'hegrenade_detonate', 'flashbang_detonate', 'smokegrenade_detonate', 'molotov_detonate', 'weapon_fire'];
 // Один проход по демке вместо десяти. Если формат ответа неожиданный, возвращаем null и работаем по-старому.
 function batchEvents(file, pe) {
   const raw = safe(() => dp.parseEvents(file, EVENT_NAMES, pe, []), null);
@@ -23,8 +25,8 @@ function parseDemo(file, me) {
   const header = safe(() => dp.parseHeader(file), {});
   const info = safe(() => dp.parsePlayerInfo(file), []).filter(p => human(p.steamid));
   if (!info.length) throw new Error('В файле не найдено игроков: это точно демка CS2?');
-  const batch = batchEvents(file, ['team_num']);
-  const E = (name, pe) => (batch ? batch[name] || [] : ev(file, name, pe));
+  const batch = batchEvents(file, ['team_num', 'health']);
+  const E = (name, pe) => (batch ? batch[name] || [] : ev(file, name, ['team_num', 'health']));
   const T = ['team_num'];
 
   // Раунды: отсчёт от конца заморозки, разминка отбрасывается
@@ -71,6 +73,23 @@ function parseDemo(file, me) {
     dealt[h.attacker_steamid + ':' + roundOf(h.tick)] = true;
   });
 
+  // Подробная статистика для вкладки «Профиль»
+  const matchStats = () => {
+    const sides = {};
+    safe(() => dp.parseTicks(file, ['team_num'], freeze), []).forEach(r => { sides[r.steamid + ':' + roundOf(r.tick)] = r.team_num; });
+    const winners = {};
+    E('round_end').filter(e => e.tick >= start).forEach(e => { winners[roundOf(e.tick)] = winSide(e); });
+    const P = compute({ ids: info.map(p => p.steamid), rounds: freeze.length, roundOf, same: sameTeam, deaths, hurts, blinds,
+      fires: E('weapon_fire').filter(e => e.tick >= start), sideOf: (id, r) => sides[id + ':' + r], winnerOf: r => winners[r] });
+    safe(() => dp.parseTicks(file, ['rank', 'comp_rank_type', 'mvps', 'damage_total', 'utility_damage_total', 'enemies_flashed_total'], [lastTick]), []).forEach(r => {
+      const s = P[r.steamid];
+      if (!s) return;
+      Object.assign(s, { rank: r.rank || 0, rankType: r.comp_rank_type || 0, mvps: r.mvps || 0 });
+      if (r.damage_total > 0) Object.assign(s, { dmg: r.damage_total, utilDmg: r.utility_damage_total ?? s.utilDmg, flashed: r.enemies_flashed_total ?? s.flashed });
+    });
+    return P;
+  };
+
   const multi = {};
   deaths.forEach(d => {
     const a = d.attacker_steamid, v = d.user_steamid, r = roundOf(d.tick);
@@ -80,11 +99,11 @@ function parseDemo(file, me) {
       if (teamkill(d)) { add(a, 'err', d.tick, 'Убийство тиммейта', `Раунд ${r} · ${d.user_name}`); return; }
       S(a).k++;
       const flags = [d.headshot && 'в голову', d.noscope && 'ноускоп', d.thrusmoke && 'сквозь смок', d.attackerinair && 'в прыжке', d.attackerblind && 'вслепую'].filter(Boolean);
-      add(a, 'kill', d.tick, `${d.weapon}${flags.length ? ' · ' + flags.join(', ') : ''}`, `Раунд ${r} · ${d.user_name}`);
+      add(a, 'kill', d.tick, `${W.name(d.weapon)}${flags.length ? ' · ' + flags.join(', ') : ''}`, `Раунд ${r} · ${d.user_name}`, undefined, { w: W.key(d.weapon) });
       (multi[a + ':' + r] ??= []).push(d.tick);
     }
     if (S(v)) {
-      add(v, 'death', d.tick, 'Смерть', `${d.weapon || 'мир'} · ${d.attacker_name || ''}`.trim());
+      add(v, 'death', d.tick, 'Смерть', `${W.name(d.weapon || 'world')}${d.attacker_name ? ' · ' + d.attacker_name : ''}`, undefined, { w: W.key(d.weapon) });
       if (!dealt[v + ':' + r]) add(v, 'err', d.tick, 'Смерть без урона', `Раунд ${r} · не нанёс урона до смерти`);
     }
   });
@@ -113,16 +132,18 @@ function parseDemo(file, me) {
     const g = (tdm[h.attacker_steamid + ':' + h.user_steamid + ':' + roundOf(h.tick)] ??= { a: h.attacker_steamid, v: h.user_name, first: h.tick, last: h.tick, dmg: 0, w: h.weapon });
     g.dmg += h.dmg_health; g.last = h.tick;
   });
-  Object.values(tdm).forEach(g => add(g.a, 'err', g.first, `Урон по своим: ${g.dmg}`, `${g.v || '?'}${g.w ? ' · ' + g.w : ''}`, g.last));
+  Object.values(tdm).forEach(g => add(g.a, 'err', g.first, `Урон по своим: ${g.dmg}`, `${g.v || '?'}${g.w ? ' · ' + W.name(g.w) : ''}`, g.last, { w: W.key(g.w) }));
   const NADES = { hegrenade_detonate: 'Осколочная', flashbang_detonate: 'Флешка', smokegrenade_detonate: 'Дымовая', molotov_detonate: 'Молотов' };
-  Object.entries(NADES).forEach(([name, title]) => E(name).filter(e => e.tick >= start).forEach(e => add(e.user_steamid, 'nade', e.tick, title, `Раунд ${when(e.tick).round}`)));
+  const NADE_KEY = { hegrenade_detonate: 'hegrenade', flashbang_detonate: 'flashbang', smokegrenade_detonate: 'smokegrenade', molotov_detonate: 'molotov' };
+  Object.entries(NADES).forEach(([name, title]) => E(name).filter(e => e.tick >= start).forEach(e => add(e.user_steamid, 'nade', e.tick, title, `Раунд ${when(e.tick).round}`, undefined, { w: NADE_KEY[name] })));
 
   events.sort((a, b) => a.tick - b.tick);
+  const stats4 = safe(() => matchStats(), null);
   const players = Object.values(stats).map(p => ({
     steamid: p.steamid, name: p.name, slot: slotOf[p.steamid], t: p.team === 3 ? 'CT' : 'T',
-    k: p.k, d: p.d, a: p.a, adr: Math.round(p.dmg / rounds),
+    k: p.k, d: p.d, a: p.a, adr: Math.round((stats4 && stats4[p.steamid] ? stats4[p.steamid].dmg : p.dmg) / rounds),
   })).sort((a, b) => b.k - a.k);
 
-  return { map: header.map_name || 'карта неизвестна', duration: fmt((ends.at(-1) ?? 0) / TICK / 60 * 60), scores, firstHalf, half, me: me && stats[me] ? me : null, players, events, rounds: freeze };
+  return { stats: stats4, map: header.map_name || 'карта неизвестна', duration: fmt((ends.at(-1) ?? 0) / TICK / 60 * 60), scores, firstHalf, half, me: me && stats[me] ? me : null, players, events, rounds: freeze };
 }
 module.exports = { parseDemo };

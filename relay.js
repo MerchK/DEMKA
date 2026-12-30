@@ -45,7 +45,7 @@ function createRelay(onMessage, log = () => {}) {
     },
     stop() { on = false; clearInterval(this.ping); links.splice(0).forEach(l => { clearTimeout(l.timer); try { l.ws.close(); } catch {} }); },
     subscribe(t) { if (topics.has(t)) return; topics.add(t); links.forEach(l => sub(l, t)); },
-    publish(t, text) { const p = packet(0x30, Buffer.concat([str(t), Buffer.from(text)])); links.forEach(l => send(l, p)); },
+    publish(t, text, retain = false) { const p = packet(retain ? 0x31 : 0x30, Buffer.concat([str(t), Buffer.from(text)])); links.forEach(l => send(l, p)); },
     // Ждём хотя бы один подключённый узел
     async ready(ms = 8000) {
       for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 200))) if (links.some(l => l.up)) return true;

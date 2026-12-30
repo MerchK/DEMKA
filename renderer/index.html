@@ -196,16 +196,39 @@ body.dragging::after{content:'Отпустите файл .dem, чтобы от�
  .mtop{flex-wrap:wrap}.stats .st{flex:1 1 90px}
 }
 #upd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 16px;background:#3a2327;border-bottom:1px solid var(--line)}#upd[hidden],#upd button[hidden]{display:none}#upd span{flex:1;min-width:200px}#upd .btn{width:auto;margin:0;padding:6px 16px}#ver{cursor:pointer}
+#frbtn,#hkbtn{display:none}
+.prof{cursor:pointer;padding:3px 8px;border-radius:10px}.prof:hover{background:#2a2325}.prof i{font-style:normal;color:var(--mute);font-size:12px}
+#pmenu{position:fixed;top:48px;right:150px;z-index:60;background:#1b1718;border:1px solid var(--line);border-radius:12px;padding:6px;min-width:240px;box-shadow:0 12px 30px rgba(0,0,0,.6)}#pmenu[hidden]{display:none}
+#pmenu button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;color:var(--text)}#pmenu button:hover{background:#3a2327}
+.wic{height:18px;max-width:62px;object-fit:contain;vertical-align:-4px;margin-right:8px}
+.foot{display:flex;align-items:center;gap:10px;align-self:stretch;justify-content:flex-end}.foot time i{font-style:normal}.foot .st-ok{color:#7fb8e0}
+.like{background:none;border:0;cursor:pointer;font-size:20px;line-height:1;color:var(--mute);margin-right:auto;padding:0 4px}.like.on,.liked{color:#e5646f}.liked{margin-right:auto;font-size:12px}
+#pmap{width:auto}
+.phead{display:flex;gap:16px;align-items:center;background:var(--panel);border-radius:12px;padding:14px;margin-bottom:10px;flex-wrap:wrap}.phead img{width:72px;height:72px;border-radius:50%;object-fit:cover}.phead b{font:700 22px var(--head)}.phead .kpi{margin-left:auto;display:flex;gap:22px;flex-wrap:wrap}.phead .kpi div b{display:block;font-size:24px}.phead small{color:var(--mute)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px}.card{background:var(--panel);border-radius:12px;padding:10px 14px}.card b{display:block;font:700 22px var(--head)}.card span{color:var(--mute);font-size:13px}
+.tbl{width:100%;border-collapse:collapse;background:var(--panel);font-size:14px}.tbl th,.tbl td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.tbl th{color:var(--mute);font-weight:500}.tbl th:first-child,.tbl td:first-child{text-align:left}.tscroll{overflow-x:auto;margin-bottom:14px}
+.meter{display:grid;grid-template-columns:110px 1fr 110px;gap:10px;align-items:center;margin-bottom:7px;font-size:14px}.meter u{display:block;height:8px;background:var(--line);border-radius:4px;overflow:hidden;text-decoration:none}.meter u i{display:block;height:100%;background:var(--red)}.meter span:last-child{color:var(--mute);text-align:right}
+h3{font-size:16px;margin:16px 0 10px}
+#momgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.mcard{background:var(--panel);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}.mcard video{width:100%;border-radius:8px;background:#000}.mcard small{color:var(--mute)}
 </style>
 </head>
 <body>
 <div id="splash"><b>DEMO CLIPPER</b><i></i></div>
 <div class="top" id="topbar">
   <div class="brand nodrag" id="brand" title="К списку матчей"><div class="logo">C</div><b>Demo Clipper</b><small id="ver" style="color:var(--mute);margin-left:6px"></small></div>
-  <span class="prof nodrag" id="prof"><img id="pavatar" alt=""><b id="pname2">Вход не выполнен</b></span>
-  <button class="tabbtn nodrag" id="frbtn" title="Друзья и отправка моментов">👥 <span>Друзья</span><em id="frbadge" hidden></em></button>
+  <span class="prof nodrag" id="prof"><img id="pavatar" alt=""><b id="pname2">Вход не выполнен</b><em id="frbadge" hidden></em><i>▾</i></span>
+  <button class="tabbtn nodrag" id="frbtn" title="Друзья и отправка моментов">👥 <span>Друзья</span></button>
   <button class="tabbtn nodrag" id="hkbtn" title="Горячие клавиши и окно">⌨ <span>Клавиши</span></button>
   <span class="wc nodrag"><button id="wmin" title="Свернуть">&#8211;</button><button id="wmax" title="Развернуть">&#9633;</button><button id="wclose" class="x" title="Закрыть">&#10005;</button></span>
+</div>
+<div id="pmenu" hidden>
+  <button data-go="profile">📊 Профиль и статистика</button>
+  <button data-go="friends">👥 Друзья и чат</button>
+  <button data-go="moments">🎬 Моменты друзей</button>
+  <button data-go="mine">📁 Мои клипы</button>
+  <button data-go="settings">⚙ Настройки</button>
+  <button data-go="update">⟳ Проверить обновления</button>
+  <button data-go="logout" id="pm-logout">⏏ Выйти из аккаунта</button>
 </div>
 <div id="upd" hidden><span id="updtext"></span><button class="btn" id="updgo">Обновить</button><button class="ghost" id="updlater">Позже</button></div>
 <div class="app">
@@ -289,7 +312,7 @@ body.dragging::after{content:'Отпустите файл .dem, чтобы от�
   </section>
 
   <section class="view" id="v4">
-    <div class="mtop"><button class="ghost" id="hkback">← Назад</button><h2>Горячие клавиши и окно</h2></div>
+    <div class="mtop"><button class="ghost" id="hkback">← Назад</button><h2>Настройки</h2></div>
     <div class="lbox kbox">
       <div class="f"><label><span>Окно программы поверх всех окон, пока открыта игра</span><input type="checkbox" id="ontop" checked></label></div>
       <div class="f"><label>Показать или скрыть окно</label><input type="text" id="hk-toggle" readonly placeholder="нажмите сочетание"></div>
@@ -312,6 +335,18 @@ body.dragging::after{content:'Отпустите файл .dem, чтобы от�
         <div id="chbar" hidden><button class="ghost" id="chattach">🎬 Момент</button><input type="text" id="chtext" placeholder="Сообщение" maxlength="2000"><button class="btn sm" id="chsend">Отправить</button></div>
       </div>
     </div>
+  </section>
+  <section class="view" id="v6">
+    <div class="mtop"><button class="ghost" id="profback">← Назад</button><h2>Профиль</h2><span style="flex:1"></span><select id="pmap"></select></div>
+    <div id="profhead"></div>
+    <div class="steam"><span id="profnote"></span><button class="ghost" id="profscan" hidden></button></div>
+    <div class="tabs" id="proftabs"></div>
+    <div id="profbody"></div>
+  </section>
+  <section class="view" id="v7">
+    <div class="mtop"><button class="ghost" id="momback">← Назад</button><h2 id="momtitle">Моменты друзей</h2></div>
+    <div class="tabs" id="momtabs"></div>
+    <div id="momgrid"></div>
   </section>
 </div>
 
@@ -390,8 +425,15 @@ function render(){
  const tabs=[['all','Все'],['kill','Убийства'],['death','Смерти'],['nade','Гранаты'],['hl','Хайлайты'],['err','Ошибки']];
  $('#tabs').innerHTML=tabs.map(t=>`<button class="tab ${cur===t[0]?'on':''}" data-t="${t[0]}">${t[1]}<em>${count(t[0])}</em></button>`).join('');
  const shown=ev.filter(e=>cur==='all'||e.type===cur);
- $('#list').innerHTML=shown.map(e=>{const T=TYPES[e.type];return `<label class="ev" style="--c:${T[1]}"><input type="checkbox" data-i="${e.id}" ${e.on?'checked':''}><span class="t">Раунд ${e.round} · ${e.time}</span><span class="d">${e.title}<small>${e.sub}</small></span><button class="pv ghost" data-i="${e.id}" title="Показать момент в игре">▶ Просмотр</button><span class="tag">${T[0]}</span></label>`}).join('');
- summary();}
+ $('#list').innerHTML=shown.map(e=>{const T=TYPES[e.type];return `<label class="ev" style="--c:${T[1]}"><input type="checkbox" data-i="${e.id}" ${e.on?'checked':''}><span class="t">Раунд ${e.round} · ${e.time}</span><span class="d">${e.w?`<img class="wic" data-w="${esc(e.w)}" alt="" hidden>`:''}${esc(e.title)}<small>${esc(e.sub)}</small></span><button class="pv ghost" data-i="${e.id}" title="Показать момент в игре">▶ Просмотр</button><span class="tag">${T[0]}</span></label>`}).join('');
+ fillIcons($('#list'));summary();}
+// Значки берутся из установленной CS2; если их нет, остаётся только название
+const WIC={};
+async function fillIcons(root){
+ const need=[...new Set([...root.querySelectorAll('img[data-w]')].map(i=>i.dataset.w))].filter(k=>!(k in WIC));
+ if(need.length){let r={};try{r=await api.weaponIcons(need)}catch{}need.forEach(k=>WIC[k]=r[k]||null)}
+ root.querySelectorAll('img[data-w]').forEach(i=>{if(WIC[i.dataset.w]){i.src=WIC[i.dataset.w];i.hidden=false}});
+}
 $('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(b){cur=b.dataset.t;render()}};
 let pvId=0,pvBusy=false;
 async function runPreview(segs,label){
@@ -590,5 +632,6 @@ summary();
 </script>
 <script src="chat.js"></script>
 <script src="update.js"></script>
+<script src="profile.js"></script>
 </body>
 </html>

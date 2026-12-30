@@ -17,6 +17,15 @@ async function steamPath() {
   const m = o.match(/SteamPath\s+REG_SZ\s+(.+)/);
   return m ? m[1].trim().replace(/\//g, '\\') : null;
 }
+// Папка установленной CS2 (в любой библиотеке Steam)
+async function gameDir() {
+  const steam = await steamPath();
+  if (!steam) return null;
+  const libs = [steam];
+  try { for (const m of fs.readFileSync(path.join(steam, 'steamapps', 'libraryfolders.vdf'), 'utf8').matchAll(/"path"\s+"([^"]+)"/g)) libs.push(m[1].replace(/\\\\/g, '\\')); } catch {}
+  const l = libs.find(x => fs.existsSync(path.join(x, 'steamapps', 'appmanifest_730.acf')));
+  return l ? path.join(l, 'steamapps', 'common', 'Counter-Strike Global Offensive') : null;
+}
 async function gameFiles() {
   const steam = await steamPath();
   if (!steam) return [];
@@ -78,4 +87,4 @@ async function restoreStale() {
   if (await gameRunning()) return;
   await restore(true);
 }
-module.exports = { init, backup, restore, restoreStale };
+module.exports = { gameDir, init, backup, restore, restoreStale };

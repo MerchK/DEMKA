@@ -42,8 +42,12 @@ contextBridge.exposeInMainWorld('api', {
   p2pOpen: (rid, f, id, size) => ipcRenderer.invoke('p2p-open', rid, f, id, size), p2pWrite: (rid, b) => ipcRenderer.invoke('p2p-write', rid, b),
   p2pClose: (rid, ok) => ipcRenderer.invoke('p2p-close', rid, ok), p2pInfo: rid => ipcRenderer.invoke('p2p-info', rid),
   p2pRead: (rid, off, len) => ipcRenderer.invoke('p2p-read', rid, off, len),
-  onFr: fn => { for (const c of ['friends-state', 'friends-changed', 'friends-unread', 'friends-message', 'p2p-serve', 'p2p-answer']) ipcRenderer.on(c, (_e, p) => fn(c, p)); },
+  onFr: fn => { for (const c of ['friends-state', 'friends-changed', 'friends-unread', 'friends-message', 'friends-status', 'p2p-serve', 'p2p-answer']) ipcRenderer.on(c, (_e, p) => fn(c, p)); },
   pathFor: f => webUtils.getPathForFile(f),
+  profileData: () => ipcRenderer.invoke('profile-data'), profileScan: () => ipcRenderer.invoke('profile-scan'),
+  onProfileProgress: f => ipcRenderer.on('profile-progress', (_e, p) => f(p)), weaponIcons: keys => ipcRenderer.invoke('weapon-icons', keys),
+  frLike: (f, id, on) => ipcRenderer.invoke('fr-like', f, id, on), frViewed: (f, id) => ipcRenderer.invoke('fr-viewed', f, id),
+  frSeen: (f, time) => ipcRenderer.invoke('fr-seen', f, time), frMoments: () => ipcRenderer.invoke('fr-moments'),
   updState: () => ipcRenderer.invoke('update-state'), updCheck: () => ipcRenderer.invoke('update-check'), updGet: () => ipcRenderer.invoke('update-get'),
   onUpdate: f => ipcRenderer.on('update', (_e, p) => f(p)),
 });

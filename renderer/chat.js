@@ -59,12 +59,22 @@ function clipCard(m){
  if(j&&autoOn()&&j.tries<12)return `${title}${err}<small>${j.tries?'Попробую ещё раз автоматически.':'В очереди на загрузку…'}</small><button class="ghost sm" data-a="get" data-id="${esc(c.id)}">Загрузить сейчас</button>`;
  return `${title}${err}<button class="btn sm" data-a="get" data-id="${esc(c.id)}">${d?'Повторить':'Загрузить и смотреть'}</button>`;
 }
+function msgFoot(m){
+ const time=new Date(m.time).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+ const like=m.clip?(m.mine?(m.like?'<span class="liked">♥ Понравилось</span>':''):`<button class="like ${m.like?'on':''}" data-a="like" data-id="${esc(m.clip.id)}" title="Нравится">${m.like?'♥':'♡'}</button>`):'';
+ return `<div class="foot">${like}<time>${time}${m.mine&&m.status?` · <i class="st-${m.status==='Отправлено'?'sent':'ok'}">${m.status==='Отправлено'?'✓':'✓✓'} ${m.status}</i>`:''}</time></div>`;
+}
+// Сообщаем другу, что переписка прочитана, только когда она действительно на экране
+function markSeen(){
+ if(curStep===5&&CUR&&!document.hidden&&document.hasFocus()&&MSGS.some(m=>!m.mine))api.frSeen(CUR,Math.max(...MSGS.map(m=>m.time)));
+}
+addEventListener('focus',markSeen);
 // Пузыри не пересоздаются без изменений, чтобы не сбрасывать проигрывающееся видео
 function chRender(toEnd){
  const box=$('#chlog'),atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<60;
  const old=new Map([...box.children].map(e=>[e.dataset.k,e]));
  const nodes=MSGS.map(m=>{
-  const k=m.time+':'+m.ord+':'+(m.mine?1:0),h=(m.clip?clipCard(m):`<span>${esc(m.text)}</span>`)+`<time>${new Date(m.time).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</time>`;
+  const k=m.time+':'+m.ord+':'+(m.mine?1:0),h=(m.clip?clipCard(m):`<span>${esc(m.text)}</span>`)+msgFoot(m);
   let e=old.get(k);
   if(!e){e=document.createElement('div');e.dataset.k=k;e.className='bubble '+(m.mine?'mine':'')}
   if(e._h!==h){e.innerHTML=h;e._h=h}
@@ -87,6 +97,7 @@ async function chLoad(toEnd){
  chatErr('');MSGS=r.list;
  if(autoOn())findPending().then(()=>chRender());
  chRender(toEnd);
+ markSeen();
  await api.frRead(id);const f=FR.find(x=>x.id===id);if(f)f.unread=0;frRender();
 }
 function chOpen(id){CUR=id;MSGS=[];$('#chlog').innerHTML='<p class="hint">Загружаю переписку…</p>';$('#chclips').hidden=true;frRender();chatHead();chLoad(true)}
@@ -213,6 +224,7 @@ $('#chclips').onclick=async e=>{
 };
 $('#chlog').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.a==='like'){const m=MSGS.find(x=>x.clip&&!x.mine&&x.clip.id===b.dataset.id);if(m){m.like=!m.like;api.frLike(CUR,m.clip.id,m.like);chRender()}return}
  if(b.dataset.a==='retry'){chLoad(true);return}
  if(b.dataset.a==='show')api.frShow(CUR,b.dataset.id,b.dataset.mine==='1');
  if(b.dataset.a==='get'){const m=MSGS.find(x=>x.clip&&!x.mine&&x.clip.id===b.dataset.id);if(m){addJob(CUR,m.clip,true);DL.delete(m.clip.id);pump();chRender()}}
@@ -222,6 +234,7 @@ api.onFr((c,p)=>{
  if(c==='friends-state'){frSt(p);if(p.state==='on'&&curStep===5)frLoadFriends().then(()=>chLoad())}
  if(c==='friends-changed'&&curStep===5)frLoadFriends();
  if(c==='friends-unread')frBadge(p.unread);
+ if(c==='friends-status'&&curStep===5&&CUR===p.friend){const id=CUR;api.frCached(id).then(l=>{if(CUR===id&&l.length){MSGS=l;chRender()}})}
  if(c==='friends-message'){
   findPending();
   if(curStep===5&&CUR===p.friend)chLoad();else{frBadge(p.unread);if(curStep===5)frLoadFriends()}
@@ -229,6 +242,11 @@ api.onFr((c,p)=>{
  if(c==='p2p-serve')serveClip(p);
  if(c==='p2p-answer')onAnswer(p);
 });
+// «Просмотрено»: друг увидит, когда вы запустите его клип
+$('#chlog').addEventListener('play',e=>{
+ const el=e.target.closest('.bubble');if(!el||el.classList.contains('mine'))return;
+ const b=el.querySelector('[data-a="show"]');if(b)api.frViewed(CUR,b.dataset.id);
+},true);
 async function onAnswer(p){
   const x=PEERS.get(p.rid);if(!x)return;
   if(!p.sdp)return dlFail(p.rid,p.why||'Друг отклонил запрос.');

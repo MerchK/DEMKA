@@ -65,6 +65,7 @@ function stop() { pend.clear(); if (relay) relay.stop(); relay = null; client = 
 function reconnect() { wire(); if (relay) relay.stop(); relay = null; startRelay(); return session.reconnect(); }
 function refreshPersonas() {
   if (!client) return;
+  if (client.steamID) writeJson('me.json', String(client.steamID));
   try { client.getPersonas(Object.keys(client.myFriends || {}).filter(isFriend)); } catch {}
   emit('friends-changed', {});
 }
@@ -116,6 +117,92 @@ async function sendText(friend, text) {
   await client.chat.sendFriendMessage(friend, String(text).slice(0, 2000));
 }
 
+// ===== Статусы и лайки =====
+// Идут тем же зашифрованным путём, что и передача видео, и хранятся на узле (retain), пока друг не заберёт.
+const receipts = () => readJson('receipts.json', {});   // мои клипы: id -> { got, seen, like }
+const myStates = () => readJson('states.json', {});     // клипы друзей: друг:id -> { got, seen, like }
+const reads = () => readJson('reads.json', { mine: {}, theirs: {} }); // до какого времени прочитана переписка
+const me = () => (client && client.steamID ? String(client.steamID) : readJson('me.json', ''));
+// Ключи приглашений, общие с этим другом (в обе стороны)
+function pairKeys(friend) {
+  const a = Object.values(outbox()).filter(x => x.friend === friend && x.key).map(x => ({ key: x.key, time: x.time }));
+  const b = Object.entries(readJson('invites.json', {})).filter(([k, v]) => k.startsWith(friend + ':') && v && v.key).map(([, v]) => ({ key: v.key, time: v.time || 0 }));
+  return [...a, ...b].sort((x, y) => y.time - x.time).slice(0, 6).map(x => x.key);
+}
+const friendsWithKeys = () => [...new Set([...Object.values(outbox()).map(x => x.friend), ...Object.keys(readJson('invites.json', {})).map(k => k.split(':')[0])])];
+const post = (key, tail, obj) => relay && relay.publish(topicOf(key) + tail, seal(key, obj), true);
+const sendState = (friend, id, s) => { const key = keyOf(readJson('invites.json', {})[friend + ':' + id]); if (key) post(key, '/st', { id, got: s.got ? 1 : 0, seen: s.seen ? 1 : 0, like: s.like ? 1 : 0 }); };
+const sendRead = (friend, time) => { const id = me(); if (id) pairKeys(friend).forEach(k => post(k, '/rd/' + id, { read: time })); };
+function setMine(friend, id, patch) {
+  const all = myStates(), k = friend + ':' + id, s = { ...all[k], ...patch };
+  if (JSON.stringify(s) === JSON.stringify(all[k])) return;
+  all[k] = s; writeJson('states.json', all);
+  startRelay();
+  relay.ready().then(ok => { if (ok) sendState(friend, id, myStates()[k]); });
+}
+const like = (friend, id, on) => setMine(friend, id, { like: !!on });
+const viewed = (friend, id) => { if (received()[friend + ':' + id]) setMine(friend, id, { got: true, seen: true }); };
+function seenChat(friend, time) {
+  const r = reads();
+  if (!(time > (r.mine[friend] || 0))) return;
+  r.mine[friend] = time; writeJson('reads.json', r);
+  startRelay();
+  relay.ready().then(ok => { if (ok) sendRead(friend, time); });
+}
+// Подписываемся на статусы друзей и заново отправляем свои (узел мог их забыть, пока мы были не в сети)
+let synced = 0;
+function watchStates() {
+  Object.values(outbox()).filter(x => x.key && Date.now() - x.time < KEEP).forEach(x => relay.subscribe(topicOf(x.key) + '/st'));
+  for (const f of friendsWithKeys()) pairKeys(f).forEach(k => relay.subscribe(topicOf(k) + '/rd/' + f));
+}
+function syncStates() {
+  if (!friendsWithKeys().length || Date.now() - synced < 5 * 60e3) return;
+  synced = Date.now();
+  startRelay();
+  relay.ready().then(ok => {
+    if (!ok) { synced = 0; return; }
+    for (const [k, s] of Object.entries(myStates())) { const [friend, id] = k.split(':'); sendState(friend, id, s); }
+    for (const [friend, time] of Object.entries(reads().mine)) sendRead(friend, time);
+  });
+}
+function stateSignal(topic, text) {
+  for (const [id, f] of Object.entries(outbox())) {
+    if (!f.key || topic !== topicOf(f.key) + '/st') continue;
+    const o = unseal(f.key, text);
+    if (!o || o.id !== id) return true;
+    const all = receipts(), s = { got: !!o.got, seen: !!o.seen, like: !!o.like };
+    if (JSON.stringify(all[id]) !== JSON.stringify(s)) { all[id] = s; writeJson('receipts.json', all); emit('friends-status', { friend: f.friend }); }
+    return true;
+  }
+  if (!topic.includes('/rd/')) return false;
+  const friend = topic.split('/rd/')[1];
+  for (const key of pairKeys(friend)) {
+    if (topic !== topicOf(key) + '/rd/' + friend) continue;
+    const o = unseal(key, text), r = reads();
+    if (o && o.read > (r.theirs[friend] || 0)) { r.theirs[friend] = +o.read; writeJson('reads.json', r); emit('friends-status', { friend }); }
+    break;
+  }
+  return true;
+}
+// Добавляет к сообщениям свежие статусы
+function decorate(friend, msgs) {
+  const rc = receipts(), st = myStates(), read = reads().theirs[friend] || 0;
+  return msgs.map(m => {
+    if (m.clip && !m.mine) return { ...m, like: !!(st[friend + ':' + m.clip.id] || {}).like };
+    if (!m.mine) return m;
+    const s = (m.clip && rc[m.clip.id]) || {};
+    return { ...m, like: !!s.like, status: s.seen ? 'Просмотрено' : read >= m.time ? 'Прочитано' : s.got ? 'Загружено' : 'Отправлено' };
+  });
+}
+// Моменты, полученные от друзей
+function moments() {
+  const inv = readJson('invites.json', {}), st = myStates(), names = Object.fromEntries(list().map(f => [f.id, f.name]));
+  return Object.entries(received()).filter(([, file]) => fs.existsSync(file)).map(([k, file]) => {
+    const [friend, id] = k.split(':'), v = inv[k] || {}, s = fs.statSync(file);
+    return { friend, id, name: names[friend] || friend, title: v.title || 'Момент', map: v.map || '', size: s.size, time: v.time || s.mtimeMs, url: pathToFileURL(file).href, like: !!(st[k] || {}).like };
+  }).sort((a, b) => b.time - a.time);
+}
+
 // ===== Переписка =====
 async function history(friend) {
   needOnline();
@@ -138,11 +225,12 @@ async function history(friend) {
   writeJson('invites.json', invites);
   out.sort((a, b) => a.time - b.time || a.ord - b.ord);
   writeJson(cacheName(friend), out);
-  return out;
+  if (relay) watchStates();
+  return decorate(friend, out);
 }
 const cacheName = friend => 'chat-' + String(friend).replace(/\D/g, '') + '.json';
 // Сохранённая переписка показывается сразу, даже без связи
-const cachedHistory = friend => readJson(cacheName(friend), []).map(m => (m.clip && m.clip.url && !fs.existsSync(require('url').fileURLToPath(m.clip.url)) ? { ...m, clip: { ...m.clip, url: null } } : m));
+const cachedHistory = friend => decorate(friend, readJson(cacheName(friend), [])).map(m => (m.clip && m.clip.url && !fs.existsSync(require('url').fileURLToPath(m.clip.url)) ? { ...m, clip: { ...m.clip, url: null } } : m));
 function markRead(friend) { const u = unreadAll(); if (u[friend]) { delete u[friend]; writeJson('unread.json', u); emit('friends-unread', { unread: unread() }); } }
 
 // ===== Что ещё не загружено (для автоматической загрузки) =====
@@ -186,8 +274,10 @@ function startRelay() {
   if (!relay) relay = createRelay(signal, session.log);
   relay.start();
   Object.values(outbox()).filter(x => x.key && Date.now() - x.time < KEEP).forEach(x => relay.subscribe(topicOf(x.key) + '/req'));
+  watchStates();
 }
 function signal(topic, text) {
+  if (stateSignal(topic, text)) return;
   // Друг просит видео: отдаём только тому, кому сами отправляли (ключ есть лишь у него)
   for (const [id, f] of Object.entries(outbox())) {
     if (!f.key || topic !== topicOf(f.key) + '/req') continue;
@@ -288,6 +378,7 @@ function closeIn(rid, ok) {
   if (!ok || f.got !== f.size) { fs.unlink(f.part, () => {}); return null; }
   fs.renameSync(f.part, f.out);
   const got = received(); got[f.key] = f.out; writeJson('received.json', got);
+  const [from, clipId] = f.key.split(':'); setMine(from, clipId, { got: true });
   return pathToFileURL(f.out).href;
 }
 // ===== Отдача файла (отправитель): только то, что сами приготовили для этого запроса =====
@@ -305,4 +396,4 @@ function pathOf(friend, id, mine) {
   const p = mine ? (outbox()[id] || {}).file : received()[friend + ':' + id];
   return p && fs.existsSync(p) ? p : null;
 }
-module.exports = { setBusy, pending, prepare, start, stop, reconnect, cachedHistory, list, clips, sendClip, sendText, history, markRead, request, answer, openIn, write, closeIn, fileInfo, read, pathOf, setOnEvent, getStatus };
+module.exports = { like, viewed, seenChat, syncStates, moments, setBusy, pending, prepare, start, stop, reconnect, cachedHistory, list, clips, sendClip, sendText, history, markRead, request, answer, openIn, write, closeIn, fileInfo, read, pathOf, setOnEvent, getStatus };
