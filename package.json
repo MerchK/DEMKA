@@ -1,0 +1,64 @@
+{
+  "name": "demo-clipper",
+  "version": "0.6.0",
+  "description": "Нарезка моментов из демок CS2",
+  "main": "main.js",
+  "dependencies": {
+    "@laihoe/demoparser2": "0.42.3",
+    "electron-updater": "6.8.11",
+    "ffmpeg-static": "5.3.0",
+    "globaloffensive": "3.3.0",
+    "loopback-capture": "5.0.0",
+    "qrcode": "1.5.4",
+    "steam-session": "1.9.4",
+    "steam-user": "5.3.0",
+    "unbzip2-stream": "1.4.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "electron .",
+    "setup": "npm ci --ignore-scripts",
+    "dist": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "author": "Demo Clipper",
+  "build": {
+    "appId": "com.democlipper.app",
+    "productName": "Demo Clipper",
+    "npmRebuild": false,
+    "files": [
+      "*.js",
+      "renderer/**",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**",
+      "node_modules/loopback-capture/**",
+      "node_modules/@laihoe/**"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "DemoClipper-setup-${version}.${ext}",
+      "shortcutName": "Demo Clipper",
+      "createDesktopShortcut": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

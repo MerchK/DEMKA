@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Demo Clipper</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' file:; script-src 'self' 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+#frbadge{font-style:normal;background:var(--red);color:#fff;border-radius:9px;padding:0 6px;margin-left:6px;font-size:12px}.tabbtn.on #frbadge{background:#fff;color:var(--red)}
+.frw{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;height:calc(100vh - 220px);min-height:340px}.frw>div{background:var(--panel);border-radius:12px;padding:12px;min-width:0;min-height:0;display:flex;flex-direction:column}
+.frw input[type=text]{background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:9px 12px;font:14px var(--body);min-width:0}
+.frl{display:flex;flex-direction:column;gap:4px;overflow:auto;margin-top:8px}.fri{display:flex;align-items:center;gap:10px;padding:6px;border-radius:10px;cursor:pointer;background:none;border:0;color:var(--text);text-align:left;font:14px var(--body)}
+.fri:hover{background:var(--panel2)}.fri.sel{background:#3a2327}.fri img{width:32px;height:32px;border-radius:50%;background:#2a2325}.fri span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fri em{font-style:normal;background:var(--red);border-radius:9px;padding:0 6px;font-size:12px}.fri .dot{width:8px;height:8px;border-radius:50%;background:#4a4244}.fri .dot.on{background:var(--ok)}
+.frset{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;margin-bottom:10px;color:var(--mute);font-size:14px}.frset label{white-space:nowrap;display:flex;align-items:center;gap:8px}.frset select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:6px 10px}
+#chhead{padding-bottom:8px;border-bottom:1px solid var(--line);color:var(--mute)}
+#chlog{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px 2px}
+.bubble{align-self:flex-start;max-width:min(520px,85%);background:var(--panel2);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble.mine{align-self:flex-end;background:#3a2327}.bubble time{font-size:11px;color:var(--mute);align-self:flex-end}.bubble small{color:var(--mute)}.bubble small.bad{color:var(--red2)}
+.bubble video{width:min(480px,100%);min-width:260px;border-radius:8px;background:#000}.bubble .bar{width:260px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}.bubble .bar i{display:block;height:100%;background:var(--red)}
+#chclips{max-height:40%;overflow:auto;border-top:1px solid var(--line)}
+#chbar{display:flex;gap:8px;padding-top:8px}#chbar[hidden]{display:none}#chbar input{flex:1}
+.clip{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--line)}.clip .nm{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.clip small{color:var(--mute);margin-left:10px}
+@media(max-width:760px){.frw{grid-template-columns:1fr;height:auto}.frl{max-height:180px}#chlog{height:50vh;flex:none}}
+#splash{position:fixed;inset:0;z-index:9999;background:#0d0b0c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .25s}#splash.off{opacity:0;pointer-events:none}#splash b{font:700 22px 'Segoe UI',sans-serif;letter-spacing:.08em;color:#ece5e6}#splash i{width:140px;height:3px;background:#2a2325;border-radius:3px;overflow:hidden;position:relative}#splash i:after{content:'';position:absolute;inset:0;width:40%;background:#a3333b;border-radius:3px;animation:spl 1s ease-in-out infinite}@keyframes spl{0%{left:-40%}100%{left:100%}}
+:root{--bg:#0d0b0c;--panel:#151213;--panel2:#1b1718;--line:#2a2325;--red:#a3333b;--red2:#c4606a;--text:#ece5e6;--mute:#8f8588;--ok:#6fb58f;--warn:#c9a96a;
+--head:'Chakra Petch','Segoe UI',sans-serif;--body:'IBM Plex Sans','Segoe UI',sans-serif;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html{color-scheme:dark;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--body);min-height:100vh}
+button,select,input{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--head);margin:0;letter-spacing:.01em}
+.app{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+.logo{width:30px;height:30px;background:var(--red);border-radius:6px;display:grid;place-items:center;font:700 15px var(--head);color:#fff}
+.top b{font:700 18px var(--head)}
+.steps{margin-left:auto;display:flex;gap:6px}
+.steps i{width:28px;height:4px;background:var(--line);display:block}
+.steps i.on{background:var(--red)}
+.view{display:none}.view.on{display:block}
+.drop{border:1px dashed #4a3a3d;background:var(--panel);padding:64px 20px;text-align:center;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--red);background:var(--panel2)}
+.drop h1{font-size:30px;margin-bottom:8px}
+.drop p{color:var(--mute);margin:0 0 20px}
+.btn{background:var(--red);border:0;padding:10px 20px;font:500 15px var(--head);cursor:pointer;color:#fff;border-radius:4px}
+.btn:hover{background:var(--red2)}
+.btn:disabled{background:#4a2a2e;color:var(--mute);cursor:not-allowed}
+.ghost{background:none;border:1px solid var(--line);padding:8px 14px;cursor:pointer;color:var(--mute)}
+.ghost:hover{border-color:var(--red);color:var(--text)}
+:focus-visible{outline:2px solid var(--red2);outline-offset:2px}
+.meta{color:var(--mute);margin:6px 0 20px}
+.score{display:flex;justify-content:center;align-items:center;gap:22px;margin:6px 0 4px;color:var(--mute);font-size:14px;line-height:1.3}
+.score b{font:700 44px var(--head);color:#c9926a}.score b.c{color:#6f97c4}
+.score span{text-align:center}.res{text-align:center;font:500 18px var(--head);color:#8f6a6e;margin-bottom:16px}
+.steam{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:14px;color:var(--mute);font-size:14px}
+.lineup{display:flex;gap:28px;overflow-x:auto;padding:14px 10px}
+.team{display:flex;gap:6px;flex:1;min-width:360px}
+.pl{position:relative;flex:1;min-width:86px;height:236px;padding:0;border:1px solid var(--line);background:linear-gradient(#2a1d17,#0f0c0d 85%);color:var(--text);cursor:pointer;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.pl.ct{background:linear-gradient(#17212d,#0f0c0d 85%)}
+.pl{transition:transform .25s ease,opacity .25s ease,filter .25s ease,border-color .25s ease}
+.pl:hover,.pl:focus-visible{transform:scale(1.08);z-index:2;border-color:var(--red2);box-shadow:0 10px 28px rgba(0,0,0,.6)}
+.lineup:hover .pl:not(:hover){opacity:.4;filter:saturate(.4)}
+@media(prefers-reduced-motion:reduce){.pl{transition:none}.pl:hover,.pl:focus-visible{transform:none}}
+.nm{width:100%;padding:8px 4px;font:500 13px var(--head);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pic{width:100%;aspect-ratio:3/4;object-fit:cover;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
+.st2{position:absolute;left:0;right:0;bottom:12px;text-align:center}
+.st2 i{display:block;font-style:normal;font-size:12px;color:#c9a96a}
+.st2 b{font:700 14px var(--head)}
+#pname{display:flex;align-items:center;gap:10px}
+.mini{width:34px;height:34px;object-fit:cover;border-radius:4px}
+.main{display:grid;grid-template-columns:1fr 350px;gap:16px;align-items:start}
+@media(max-width:820px){.main{grid-template-columns:1fr}}
+.stats{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.st{background:var(--panel);border:1px solid var(--line);padding:8px 14px;min-width:90px}
+.st b{display:block;font:700 22px var(--head)}
+.st span{color:var(--mute);font-size:13px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:9px 12px;cursor:pointer;color:var(--mute)}
+.tab.on{color:var(--text);border-bottom-color:var(--red)}
+.tab em{font-style:normal;color:var(--red2);margin-left:5px;font-size:13px}
+.tools{display:flex;gap:10px;align-items:center;margin-bottom:8px;color:var(--mute);font-size:14px}
+.tools button{background:none;border:0;color:var(--red2);cursor:pointer;padding:0}
+.ev{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--c);margin-bottom:6px;cursor:pointer}
+.ev:hover{background:var(--panel2)}
+.ev input{accent-color:var(--red);width:17px;height:17px;flex:none}
+.ev .t{font:500 14px var(--head);color:var(--mute);width:84px;flex:none}
+.ev .d{flex:1}.ev .d small{color:var(--mute);display:block}
+.tag{font:500 12px var(--head);padding:2px 8px;border:1px solid var(--c);color:var(--c);flex:none}
+.side{background:var(--panel);border:1px solid var(--line);padding:16px;position:sticky;top:12px}
+.side h3{font-size:16px;margin-bottom:12px}
+.f{margin-bottom:14px}
+.f label{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-bottom:5px}
+.f label b{color:var(--text);font-weight:500}
+select{width:100%;background:var(--panel2);border:1px solid var(--line);padding:8px}
+.seg{display:flex}
+.seg button{flex:1;background:var(--panel2);border:1px solid var(--line);margin-left:-1px;padding:7px 0;cursor:pointer;color:var(--mute)}
+.seg button.on{background:var(--red);border-color:var(--red);color:#fff}
+input[type=range]{width:100%;accent-color:var(--red)}
+.sum{border-top:1px solid var(--line);padding-top:12px;margin:6px 0 12px;color:var(--mute);font-size:14px}
+.sum b{color:var(--text)}
+.side .btn{width:100%}
+.f input[type=text]{width:100%;background:var(--panel2);border:1px solid var(--line);padding:8px;margin-top:6px}
+.sbox{margin-top:18px;background:var(--panel);border:1px solid var(--line);padding:16px}
+.shead{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.shead span{color:var(--mute);margin-right:auto}
+#sqr{display:flex;gap:16px;align-items:center;margin-top:14px}#sqrimg{width:170px;height:170px;background:#fff;padding:6px;border-radius:6px}#sqr p{color:var(--mute);max-width:420px;margin:0}
+.mrow{display:flex;gap:14px;align-items:center;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);margin-top:6px}
+.mrow span{color:var(--mute);font-size:14px}.mrow b{font:700 18px var(--head)}.mrow .grow{margin-right:auto}
+.hhead{display:flex;align-items:center;gap:12px;margin-bottom:12px}.hhead span{color:var(--mute)}.grow{flex:1}
+.lbox{background:var(--panel);border:1px solid var(--line);padding:22px;margin-bottom:14px}.lbox p{margin:0 0 14px;color:var(--mute)}
+.import{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:22px;color:var(--mute);font-size:14px}
+.link{background:none;border:0;color:var(--red2);cursor:pointer;padding:0;text-decoration:underline;font-size:14px}
+body.dragging::after{content:'Отпустите файл .dem, чтобы открыть';position:fixed;inset:0;display:grid;place-items:center;background:rgba(13,11,12,.88);font:700 26px var(--head);z-index:50;border:2px dashed var(--red)}
+.mt{position:relative;width:104px;height:64px;flex:none;border:1px solid var(--line);overflow:hidden;color:#ece5e6}
+.mt.big{width:230px;height:130px}
+.mt .bg{position:absolute;right:-6px;bottom:-8px;width:62%;opacity:.2}
+.mt .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mt::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(0,0,0,.65))}
+.mt .ic{position:absolute;left:6px;top:6px;width:22px;height:22px;padding:3px;background:rgba(0,0,0,.45);border-radius:5px;z-index:2}
+.mt.big .ic{width:30px;height:30px;padding:4px;left:10px;top:10px}
+.mt .nm2{position:absolute;left:8px;bottom:5px;font:700 13px var(--head);z-index:2;text-shadow:0 1px 3px #000}
+.mt.big .nm2{font-size:18px;left:12px;bottom:9px}
+.mrow{display:flex;gap:16px;align-items:center;padding:10px 14px 10px 10px;background:var(--panel);border:1px solid var(--line);margin-top:8px}
+.mrow:hover{border-color:#3d2a2e}
+.mi b{display:block;font:700 16px var(--head)}.mi small{color:var(--mute)}
+.mres{display:flex;align-items:center;gap:10px;min-width:170px;justify-content:flex-end}.mres b{font:700 22px var(--head)}
+.mst{display:flex;gap:12px;color:var(--mute);font-size:14px;min-width:200px}.mst b{color:var(--text);font-weight:500}
+.badge{font:700 11px var(--head);padding:3px 8px;border-radius:3px;letter-spacing:.03em}
+.badge.win{background:#1c3327;color:#7fcf9d}.badge.loss{background:#3a2024;color:#e08a92}.badge.draw{background:#2e2e34;color:#b4b4bc}
+.mtop{display:flex;align-items:center;gap:14px;margin-bottom:14px}.mtop h2{font-size:24px}
+.mhead{display:flex;gap:22px;align-items:center;margin-bottom:10px;padding:14px;background:var(--panel);border:1px solid var(--line)}
+.minfo{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.mscore{display:flex;gap:12px;align-items:baseline;font:700 44px var(--head)}.mscore span{color:var(--mute);font-size:30px}
+.mhalves{display:flex;gap:22px;color:var(--mute);font-size:14px}.mhalves b{color:var(--text)}.mhalves em{font-style:normal;opacity:.8}
+.mmeta{color:var(--mute);font-size:14px}
+.tcol{flex:1;min-width:360px}.tl{color:var(--mute);font-size:13px;margin-bottom:6px}
+.btn.stop{background:#4a2a2e}.btn.stop:hover{background:#5c353b}
+.bar{height:6px;background:var(--line);margin-top:12px;display:none}
+.bar div{height:100%;width:0;background:var(--red);transition:width .3s}
+.msg{margin-top:10px;font-size:14px;color:var(--ok);min-height:20px}
+
+/* ===== Кнопки (скруглены только они) и список матчей без рамок ===== */
+.btn{background:var(--red);color:#fff;border:0;border-radius:12px;padding:11px 20px;font:600 15px var(--head);clip-path:none;cursor:pointer;box-shadow:0 4px 14px rgba(163,51,59,.35);transition:background .15s,transform .1s}
+.btn:hover{background:var(--red2)}.btn:active{transform:translateY(1px)}
+.btn:disabled{background:#3a2d2f;color:#8a7f81;box-shadow:none;cursor:not-allowed}
+.btn.sm{padding:8px 16px;font-size:14px;border-radius:10px;box-shadow:none;white-space:nowrap}
+.side{display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
+.side .sum{border-top:0;padding-top:0;margin:0 0 12px}.side .ghost.wide{width:100%}
+.groups{overflow-y:auto;overflow-x:hidden;min-height:0;margin-top:14px;padding-right:8px;scrollbar-width:thin;scrollbar-color:#4a4144 transparent}
+.side{min-width:0}.grp>*{min-width:0}
+.grp{border-top:1px solid var(--line)}
+.grp summary{cursor:pointer;list-style:none;padding:12px 0;display:flex;gap:8px;align-items:center;font:600 14px var(--head)}
+.grp summary::-webkit-details-marker{display:none}
+.grp summary small{margin-left:auto;color:var(--mute);font:400 12px var(--body);flex:1;min-width:0;text-align:right}
+.grp summary::after{content:'▾';color:var(--mute)}.grp[open] summary::after{content:'▴'}
+.grp .f:last-child{margin-bottom:14px}
+.hint{margin:0 0 14px;color:var(--mute);font-size:12px;line-height:1.45}.hint.err{color:#e08a92}
+.f input.hk{cursor:pointer}
+.btn.stop{background:#5a2a2e;box-shadow:none}.btn.stop:hover{background:#6e343a}
+.ghost{background:#2a2325;color:#d6cecf;border:0;border-radius:10px;padding:8px 14px;font-size:14px;cursor:pointer;transition:background .15s}
+.ghost:hover{background:#372e31}.ghost:disabled{opacity:.5;cursor:not-allowed}
+.seg{border-radius:10px;overflow:hidden}.seg button{border:0;margin:0}
+.tab{border-radius:10px 10px 0 0}
+.ev .pv{padding:5px 10px;font-size:12px;border-radius:8px;flex:none}
+.prof{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--text)}
+.prof img{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#2a2325}
+.prof b{font:600 15px var(--head);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#smatches{margin-top:10px}
+.mrow{margin:0;border:0;background:var(--panel);box-shadow:inset 0 -1px 0 rgba(0,0,0,.3)}
+.mrow:hover{border:0;filter:brightness(1.12)}
+.mt{border:0}.mt .ic img,.mt .ic svg{width:100%;height:100%;display:block}
+.badge.win{background:#1c3327;color:#7fcf9d}.badge.loss{background:#3a2024;color:#e08a92}.badge.draw{background:#2e2e34;color:#b4b4bc}
+
+/* ===== Своя строка заголовка (окно без рамок) ===== */
+.top{position:sticky;top:0;z-index:40;margin:0;padding:0 0 0 16px;height:44px;background:#100d0e;border-bottom:1px solid var(--line);gap:14px;-webkit-app-region:drag;user-select:none}
+.nodrag{-webkit-app-region:no-drag}
+.brand{display:flex;align-items:center;gap:12px;cursor:pointer}.brand b{font:700 16px var(--head)}
+.tabbtn{background:#2a2325;color:#d6cecf;border:0;border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer}
+.tabbtn:hover,.tabbtn.on{background:var(--red);color:#fff}
+.wc{display:flex;height:100%}.wc button{width:46px;height:100%;background:none;border:0;border-radius:0;color:#cfc7c8;font-size:15px;cursor:pointer}
+.wc button:hover{background:#2a2325}.wc .x:hover{background:#b3262e;color:#fff}
+.app{padding-top:20px}.side{top:58px;max-height:calc(100vh - 72px)}
+#v4 .lbox{max-width:600px}
+/* ===== Адаптивность ===== */
+@media(max-width:1000px){.main{grid-template-columns:1fr}.side{position:static;max-height:none}.groups{max-height:none;overflow:visible}}
+@media(max-width:900px){.mst{display:none}.mres{min-width:0}}
+@media(max-width:760px){
+ .prof b,.tabbtn span{display:none}
+ .mrow{flex-wrap:wrap;gap:10px}.mrow .mi{flex:1 1 140px}.mres{margin-left:auto}
+ .mhead{flex-wrap:wrap}.mt.big{width:100%;height:150px}.mscore{font-size:34px}.mhalves{flex-wrap:wrap;gap:6px 16px}
+ .lineup{flex-wrap:wrap;gap:16px}.tcol{min-width:100%}.pl{min-width:56px}
+ .hhead{flex-wrap:wrap}.import{flex-wrap:wrap;text-align:center}
+ .ev{flex-wrap:wrap}.ev .d{flex:1 1 160px}#sqr{flex-direction:column;align-items:flex-start}
+ .mtop{flex-wrap:wrap}.stats .st{flex:1 1 90px}
+}
+#upd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 16px;background:#3a2327;border-bottom:1px solid var(--line)}#upd[hidden],#upd button[hidden]{display:none}#upd span{flex:1;min-width:200px}#upd .btn{width:auto;margin:0;padding:6px 16px}#ver{cursor:pointer}
+</style>
+</head>
+<body>
+<div id="splash"><b>DEMO CLIPPER</b><i></i></div>
+<div class="top" id="topbar">
+  <div class="brand nodrag" id="brand" title="К списку матчей"><div class="logo">C</div><b>Demo Clipper</b><small id="ver" style="color:var(--mute);margin-left:6px"></small></div>
+  <span class="prof nodrag" id="prof"><img id="pavatar" alt=""><b id="pname2">Вход не выполнен</b></span>
+  <button class="tabbtn nodrag" id="frbtn" title="Друзья и отправка моментов">👥 <span>Друзья</span><em id="frbadge" hidden></em></button>
+  <button class="tabbtn nodrag" id="hkbtn" title="Горячие клавиши и окно">⌨ <span>Клавиши</span></button>
+  <span class="wc nodrag"><button id="wmin" title="Свернуть">&#8211;</button><button id="wmax" title="Развернуть">&#9633;</button><button id="wclose" class="x" title="Закрыть">&#10005;</button></span>
+</div>
+<div id="upd" hidden><span id="updtext"></span><button class="btn" id="updgo">Обновить</button><button class="ghost" id="updlater">Позже</button></div>
+<div class="app">
+    <section class="view on" id="v1">
+    <div class="hhead"><h2>Ваши матчи</h2><span id="sstate">Вход не выполнен</span><span class="grow"></span>
+      <button class="ghost" id="sload" style="display:none">Обновить</button>
+      <button class="ghost" id="slogout" style="display:none">Выйти</button></div>
+    <div class="lbox" id="sloginbox">
+      <p>Войдите в Steam, и здесь появится история ваших матчей CS2. Демки скачиваются без запуска игры.</p>
+      <button class="btn" id="slogin">Войти через QR-код</button>
+      <div id="sqr" style="display:none"><img id="sqrimg" alt="QR-код для входа в Steam"><p id="sqrtext"></p></div>
+    </div>
+    <p class="meta" id="smsg" style="display:none"></p>
+    <div id="smatches"></div>
+    <div class="import" id="drop"><span>Нет нужного матча? Откройте демку с компьютера или перетащите файл в окно.</span>
+      <button class="link" id="pick">Открыть файл .dem…</button></div>
+    <input type="file" id="file" accept=".dem" hidden>
+  </section>
+
+  <section class="view" id="v2">
+    <div class="mtop"><button class="ghost" id="home">← К списку матчей</button><h2>Чьи моменты вырезать?</h2></div>
+    <div class="mhead" id="mhead"></div>
+    <div class="steam"><span id="sst">Загружаем профили Steam…</span></div>
+    <div class="lineup" id="players"></div>
+  </section>
+
+  <section class="view" id="v3">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      <button class="ghost" id="back">← К выбору игрока</button><button class="ghost" id="home3">К списку матчей</button>
+      <h2 id="pname" style="font-size:24px"></h2>
+    </div>
+    <div class="main">
+      <div>
+        <div class="stats" id="stats"></div>
+        <div class="tabs" id="tabs"></div>
+        <div class="tools"><span id="cnt"></span><button id="all">Выбрать все</button><button id="none">Снять выбор</button></div>
+        
+        <div id="list"></div>
+      </div>
+      <aside class="side">
+        <div class="sum" id="sum"></div>
+        <button class="btn" id="game">Запустить игру</button>
+        <button class="btn" id="go" style="display:none;margin-top:10px">Начать запись</button>
+        <button class="ghost wide" id="rdemo" style="display:none;margin-top:10px">↻ Перезапустить демо</button>
+        <button class="ghost wide" id="pvall" style="margin-top:10px">▶ Предпросмотр выбранного</button>
+        <div class="bar" id="bar"><div></div></div>
+        <div class="msg" id="msg"></div>
+        <button class="ghost" id="open" style="display:none;margin-top:10px">Открыть папку с клипами</button>
+        <div class="groups">
+          <details class="grp" data-g="video"><summary><span>Видео</span><small id="gs-video"></small></summary>
+            <div class="f"><label>Режим игры</label><select id="gmode"><option value="fs">Полный экран без рамок</option><option value="win">Окно выбранного размера</option></select></div>
+            <div class="f"><label>Формат экрана</label><select id="fmt"></select></div>
+            <div class="f"><label id="reslabel">Разрешение игры и видео</label><select id="res"></select>
+              <input type="text" id="cres" placeholder="например 1920×1080" style="display:none"></div>
+            <div class="f"><label>Выходное разрешение видео</label><select id="outh"></select></div>
+            <div class="f"><label>Частота кадров</label>
+              <div class="seg" id="fps"><button>30</button><button class="on">60</button><button>120</button></div></div>
+            <div class="f"><label>Качество видео <b id="qv">Высокое</b></label>
+              <input type="range" id="q" min="1" max="5" value="3"></div>
+            <div class="f"><label>Кодек</label><select id="codec"><option value="h264">H.264 (открывается везде)</option><option value="hevc">HEVC (лучше картинка, не везде открывается)</option></select></div>
+          </details>
+          <details class="grp" data-g="mom"><summary><span>Моменты</span><small id="gs-mom"></small></summary>
+            <div class="f"><label>До события <b id="bv">4 с</b></label>
+              <input type="range" id="b" min="1" max="10" value="4"></div>
+            <div class="f"><label>После события <b id="av">3 с</b></label>
+              <input type="range" id="a" min="1" max="10" value="3"></div>
+            <div class="f"><label><span>Склеивать близкие моменты</span><input type="checkbox" id="merge" checked></label></div>
+            <div class="f"><label><span>Один клип из всех выбранных</span><input type="checkbox" id="joinall"></label></div>
+            <div class="f"><label><span>Вырезать паузы между убийствами</span><input type="checkbox" id="cut" checked></label></div>
+            <div class="f"><label>Пауза считается от <b id="gv">8 с</b></label><input type="range" id="gap" min="3" max="30" value="8"></div>
+          </details>
+          <details class="grp" data-g="aud"><summary><span>Звук и игра</span><small id="gs-aud"></small></summary>
+            <div class="f"><label><span>Записывать звук только игры</span><input type="checkbox" id="audio" checked></label></div>
+            <div class="f"><label>Сдвиг звука <b id="aov">0 мс</b></label><input type="range" id="aoff" min="-500" max="500" step="10" value="0"></div>
+            <div class="f"><label><span>Скрыть интерфейс игры</span><input type="checkbox" id="clean" checked></label></div>
+            <div class="f"><label><span>Обводка игроков в игре</span><input type="checkbox" id="xray"></label></div>
+          </details>
+                  </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" id="v4">
+    <div class="mtop"><button class="ghost" id="hkback">← Назад</button><h2>Горячие клавиши и окно</h2></div>
+    <div class="lbox kbox">
+      <div class="f"><label><span>Окно программы поверх всех окон, пока открыта игра</span><input type="checkbox" id="ontop" checked></label></div>
+      <div class="f"><label>Показать или скрыть окно</label><input type="text" id="hk-toggle" readonly placeholder="нажмите сочетание"></div>
+      <div class="f"><label>Остановить запись или предпросмотр</label><input type="text" id="hk-stop" readonly placeholder="нажмите сочетание"></div>
+      <p class="hint" id="hk-msg">Щёлкните по полю и нажмите новое сочетание: минимум два из Ctrl, Alt, Shift и клавиша (буква, цифра, F1–F24). Так оно не пересекается ни с игрой, ни с Windows. Окно сворачивается само на время записи и предпросмотра.</p>
+    </div>
+  </section>
+  <section class="view" id="v5">
+    <div class="mtop"><button class="ghost" id="frback">← Назад</button><h2>Друзья</h2><span class="hint" id="frstate"></span><span style="flex:1"></span><span class="hint" id="frconn"></span><button class="ghost sm" id="frre">Переподключить</button><button class="ghost sm" id="frlogbtn">Журнал</button></div>
+    <div class="frset">
+      <label><input type="checkbox" id="frauto" checked> Загружать моменты автоматически</label>
+      <label>Качество принятых <select id="frq"><option value="orig">Оригинал</option><option value="1080">1080p, 60 к/с (до 15 МБ за 10 с)</option><option value="720" selected>720p, 60 к/с (до 8 МБ за 10 с)</option><option value="480">480p, 30 к/с (до 3 МБ за 10 с)</option></select></label>
+    </div>
+    <div class="frw">
+      <div><input type="text" id="frsearch" placeholder="Поиск друга"><div class="frl" id="frlist"></div></div>
+      <div>
+        <div id="chhead">Выберите друга слева</div>
+        <div id="chlog"></div>
+        <div id="chclips" hidden></div>
+        <div id="chbar" hidden><button class="ghost" id="chattach">🎬 Момент</button><input type="text" id="chtext" placeholder="Сообщение" maxlength="2000"><button class="btn sm" id="chsend">Отправить</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const TYPES={kill:['Убийство','#c4606a'],death:['Смерть','#7d7d88'],nade:['Граната','#5b8fc4'],hl:['Хайлайт','#c9a96a'],err:['Ошибка','#a0679f']};
+let players=[],ev=[],ALL=[],MATCH=null,DEMOPATH='';
+let synced=false;
+function hue(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ini=n=>esc(Array.from(n||'?')[0]);
+function svg(x){return 'data:image/svg+xml;utf8,'+encodeURIComponent(x)}
+function av(p){return p.avatar||svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#2a2325"/><text x="5" y="6.8" font-size="5" text-anchor="middle" fill="#6b6063" font-family="sans-serif">${ini(p.name)}</text></svg>`)}
+function card(p){return `<button class="pl ${p.t==='CT'?'ct':''}" data-i="${p.id}" title="SteamID ${p.steamid}"><span class="nm">${esc(p.name)}</span><img class="pic" src="${av(p)}" alt=""><span class="st2"><i>ADR ${p.adr}</i><b>${p.k} / ${p.d} / ${p.a}</b></span></button>`}
+function renderPlayers(){
+ const meP=MATCH&&MATCH.me?players.find(p=>p.steamid===MATCH.me):null;
+ const x=players.filter(p=>p.t==='T'),y=players.filter(p=>p.t==='CT');
+ const [l,r]=meP&&meP.t==='CT'?[y,x]:[x,y],[ln,rn]=meP?['Ваша команда','Соперники']:['Начинали за T','Начинали за CT'];
+ $('#players').innerHTML=`<div class="tcol"><div class="tl">${ln}</div><div class="team">${l.map(card).join('')}</div></div><div class="tcol"><div class="tl">${rn}</div><div class="team">${r.map(card).join('')}</div></div>`;}
+const G=p=>'<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+p+'</g>';
+const ICONS={arch:G('<path d="M4 20V11a8 8 0 0 1 16 0v9M9 20v-6a3 3 0 0 1 6 0v6"/>'),flame:G('<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>'),
+ crate:G('<path d="M3 20h18M6 20v-8h8v8M16 20v-5h4v5M6 16h8"/><circle cx="17" cy="6" r="2.5"/>'),nuke:G('<circle cx="12" cy="12" r="1.6"/><path d="M12 10.4V3a9 9 0 0 1 7.8 4.5l-6.4 3.7M10.6 12.8l-6.4 3.7A9 9 0 0 1 3 12M13.4 12.8l6.4 3.7A9 9 0 0 1 12 21z" opacity=".9"/>'),
+ bridge:G('<path d="M2 14h20M5 14v6M19 14v6M2 14q10-10 20 0"/>'),temple:G('<path d="M3 20h18L12 4zM12 10v10"/>'),eye:G('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+ tower:G('<path d="M8 20V4h8v16M4 20h16M10 8h4M10 12h4M10 16h4"/>'),train:G('<path d="M4 8h14v8H4zM18 11h3v5h-3M7 5h5"/><circle cx="7" cy="19" r="1.5"/><circle cx="14" cy="19" r="1.5"/>'),
+ pin:G('<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3"/>')};
+const MAPS={mirage:['Mirage','#c9a46a','#2f4a6b','arch'],inferno:['Inferno','#d9663a','#4a2418','flame'],dust2:['Dust II','#d8b878','#6e522d','crate'],nuke:['Nuke','#7fa3b0','#243842','nuke'],
+ overpass:['Overpass','#8ea67a','#2f3d34','bridge'],ancient:['Ancient','#78a88a','#26402f','temple'],anubis:['Anubis','#d2a95a','#244850','eye'],vertigo:['Vertigo','#7e95b0','#232c38','tower'],
+ train:['Train','#9a7a62','#2a2a30','train'],office:['Office','#a0a0a8','#34343c','tower'],italy:['Italy','#d09a6a','#40322a','arch'],cache:['Cache','#8a9aa8','#2a323a','crate'],agency:['Agency','#7a8aa0','#222a34','tower'],
+ basalt:['Basalt','#a88a6a','#2e2a26','temple'],edin:['Edin','#8aa0b8','#262e38','tower'],grail:['Grail','#a08ac0','#2c2838','temple'],jura:['Jura','#7fa08a','#26332c','temple'],palais:['Palais','#c0a080','#3a3026','arch']};
+const KNOWN=Object.keys(MAPS).sort((a,b)=>b.length-a.length);
+const mapKey=n=>{const k=String(n||'').toLowerCase().replace(/^(de|cs|ar|gd)_/,'');if(MAPS[k])return k;const f=KNOWN.find(x=>k.startsWith(x)&&k.length-x.length<=1);return f||k};
+const mapTitle=n=>{const k=mapKey(n);return k?(MAPS[k]?MAPS[k][0]:k[0].toUpperCase()+k.slice(1)):'Карта неизвестна'};
+function mapTile(n,big){const k=mapKey(n),d=MAPS[k]||[mapTitle(n),'#8a8a94','#2a2a30','pin'];
+ const fb=`<svg viewBox="0 0 24 24">${ICONS[d[3]]}</svg>`,icon=k?`<img src="maps/icons/${esc(k)}.png" alt="" data-fb="${esc(fb)}" onerror="this.outerHTML=this.dataset.fb">`:fb;
+ return `<div class="mt ${big?'big':''}" style="background:linear-gradient(135deg,${d[1]}66,${d[2]})"><svg class="bg" viewBox="0 0 24 24">${ICONS[d[3]]}</svg>${k?`<img class="photo" src="maps/${esc(k)}.jpg" alt="" onerror="this.remove()">`:''}<span class="ic">${icon}</span><span class="nm2">${esc(d[0])}</span></div>`}
+function renderHead(){
+ const m=MATCH,meP=m.me?players.find(p=>p.steamid===m.me):null,mineX=!meP||meP.t==='T';
+ const sw=a=>a?(mineX?[a[0],a[1]]:[a[1],a[0]]):null,s=sw(m.scores),f=sw(m.firstHalf);
+ const res=meP&&s?(s[0]>s[1]?'win':s[0]<s[1]?'loss':'draw'):'',RL={win:'ПОБЕДА',loss:'ПОРАЖЕНИЕ',draw:'НИЧЬЯ'};
+ const ot=m.half&&s&&s[0]+s[1]>2*m.half;
+ $('#mhead').innerHTML=mapTile(m.map,true)+`<div class="minfo">${res?`<span class="badge ${res}">${RL[res]}</span>`:''}
+  <div class="mscore"><b>${s?s[0]:'–'}</b><span>:</span><b>${s?s[1]:'–'}</b></div>
+  <div class="mhalves">${f&&s?`<span>1-я половина <b>${f[0]} : ${f[1]}</b>${meP?` <em>(вы за ${meP.t})</em>`:''}</span><span>2-я половина${ot?' и овертайм':''} <b>${s[0]-f[0]} : ${s[1]-f[1]}</b></span>`:''}</div>
+  <div class="mmeta">${esc(mapTitle(m.map))} · ${esc(m.duration)}${meP?'':' · слева начинали за T'}</div></div>`}
+
+
+let cur='all',fps=60,player=null,phase='idle';
+let curStep=1,prevStep=1;
+function step(n){curStep=n;if($('#hkbtn'))$('#hkbtn').classList.toggle('on',n===4);$('#frbtn').classList.toggle('on',n===5);document.querySelectorAll('.view').forEach((v,i)=>v.classList.toggle('on',i===n-1));
+ document.querySelectorAll('.steps i').forEach((s,i)=>s.classList.toggle('on',i<n));}
+async function openDemo(path){
+ try{await openDemo0(path)}catch(e){smsg('Ошибка при показе данных: '+String((e&&e.message)||e));step(1)}}
+async function openDemo0(path){
+ if(!path)return;
+ smsg('Читаем демку… Обычно это занимает до минуты.');
+ try{MATCH=await api.parse(path)}catch(e){smsg('Не удалось прочитать файл: '+em(e));return}
+ smsg('');
+ DEMOPATH=path;players=MATCH.players.map((p,i)=>({...p,id:i}));ALL=MATCH.events;
+ renderHead();
+ $('#sst').textContent='Загружаем профили Steam…';renderPlayers();step(2);
+ try{const r=await api.avatars(players.map(x=>x.steamid));const m=r.map;players.forEach(x=>x.avatar=m[x.steamid]);
+  $('#sst').textContent='Профили Steam: '+Object.keys(m).length+' из '+players.length+' загружены'+(r.err?' · '+r.err:'')}catch(e){$('#sst').textContent='Не удалось загрузить аватарки Steam: '+((e&&e.message)||'')}
+ renderPlayers();}
+$('#pick').onclick=async()=>openDemo(await api.pick());
+['dragover','dragenter'].forEach(t=>window.addEventListener(t,e=>{e.preventDefault();document.body.classList.add('dragging')}));
+window.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging')});
+window.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');const f=e.dataTransfer.files[0];if(f)openDemo(api.pathFor(f))});
+const goHome=()=>{renderMatches();step(1)};
+$('#home').onclick=$('#home3').onclick=$('#brand').onclick=goHome;
+$('#players').onclick=e=>{const b=e.target.closest('.pl');if(!b)return;player=players[b.dataset.i];
+ $('#pname').innerHTML=`<img class="mini" src="${av(player)}" alt=""> ${esc(player.name)}`;ev=ALL.filter(e=>e.sid===player.steamid).map((e,i)=>({...e,id:i,on:false}));cur='all';render();step(3);};
+$('#back').onclick=()=>step(2);
+const count=t=>t==='all'?ev.length:ev.filter(e=>e.type===t).length;
+function render(){
+ $('#stats').innerHTML=[['Убийства',player.k],['Смерти',player.d],['Хайлайты',count('hl')],['Ошибки',count('err')]].map(s=>`<div class="st"><b>${s[1]}</b><span>${s[0]}</span></div>`).join('');
+ const tabs=[['all','Все'],['kill','Убийства'],['death','Смерти'],['nade','Гранаты'],['hl','Хайлайты'],['err','Ошибки']];
+ $('#tabs').innerHTML=tabs.map(t=>`<button class="tab ${cur===t[0]?'on':''}" data-t="${t[0]}">${t[1]}<em>${count(t[0])}</em></button>`).join('');
+ const shown=ev.filter(e=>cur==='all'||e.type===cur);
+ $('#list').innerHTML=shown.map(e=>{const T=TYPES[e.type];return `<label class="ev" style="--c:${T[1]}"><input type="checkbox" data-i="${e.id}" ${e.on?'checked':''}><span class="t">Раунд ${e.round} · ${e.time}</span><span class="d">${e.title}<small>${e.sub}</small></span><button class="pv ghost" data-i="${e.id}" title="Показать момент в игре">▶ Просмотр</button><span class="tag">${T[0]}</span></label>`}).join('');
+ summary();}
+$('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(b){cur=b.dataset.t;render()}};
+let pvId=0,pvBusy=false;
+async function runPreview(segs,label){
+ if(gameState!=='on'){$('#msg').textContent='Для предпросмотра сначала нажмите «Запустить игру» и дождитесь загрузки демки.';return}
+ if(phase==='rec'){$('#msg').textContent='Идёт запись: предпросмотр недоступен.';return}
+ const my=++pvId;pvBusy=true;$('#pvall').textContent='■ Остановить предпросмотр';
+ $('#msg').textContent='Предпросмотр в игре: '+label+'. Окно игры выведено на передний план.';
+ try{const r=await api.preview({demo:DEMOPATH,segs,account:(BigInt(player.steamid)-76561197960265728n).toString(),player:player.name,slot:player.slot,clean:$('#clean').checked,xray:$('#xray').checked});
+  const bad=((r&&r.reached)||[]).filter(x=>x.got==null||Math.abs(x.got-x.want)>128);
+  if(bad.length)$('#msg').textContent='Игра не подтвердила перемотку (нужен тик '+bad[0].want+', получен '+(bad[0].got==null?'нет ответа':bad[0].got)+'). Нажмите «Перезапустить демо» или дождитесь полной загрузки демки.'}
+ catch(err){$('#msg').textContent=em(err)}
+ if(my===pvId){pvBusy=false;$('#pvall').textContent='▶ Предпросмотр выбранного'}}
+$('#pvall').onclick=()=>{
+ if(pvBusy){pvId++;pvBusy=false;$('#pvall').textContent='▶ Предпросмотр выбранного';api.previewStop();return}
+ const clips=buildClips(ev.filter(e=>e.on));
+ if(!clips.length){$('#msg').textContent='Отметьте хотя бы одно событие.';return}
+ const segs=clips.flatMap(c=>c.segs);runPreview(segs,ev.filter(e=>e.on).slice(0,4).map(e=>'р'+e.round+' '+e.time).join(', ')+(ev.filter(e=>e.on).length>4?'…':''))};
+$('#list').addEventListener('click',e=>{
+ const b=e.target.closest('.pv');if(!b)return;e.preventDefault();
+ const x=ev[b.dataset.i],B=+$('#b').value*64,A=+$('#a').value*64;
+ runPreview([{start:Math.max(1,x.tick-B),end:(x.endTick||x.tick)+A}],'раунд '+x.round+', '+x.time+' · '+x.title)});
+$('#list').onchange=e=>{ev[e.target.dataset.i].on=e.target.checked;summary()};
+$('#all').onclick=()=>{ev.filter(e=>cur==='all'||e.type===cur).forEach(e=>e.on=true);render()};
+$('#none').onclick=()=>{ev.forEach(e=>e.on=false);render()};
+$('#fps').onclick=e=>{const b=e.target.closest('button');if(!b)return;fps=+b.textContent;[...$('#fps').children].forEach(x=>x.classList.toggle('on',x===b));summary()};
+const Q=['Низкое','Среднее','Высокое','Очень высокое','Максимальное'];
+function buildClips(sel){ // события -> клипы из фрагментов: паузы между убийствами вырезаются, пересекающиеся моменты склеиваются
+ const B=+$('#b').value*64,A=+$('#a').value*64,G=+$('#gap').value*64,cut=$('#cut').checked,mg=$('#merge').checked;
+ const norm=(segs,g)=>{segs.sort((x,y)=>x.start-y.start);const o=[];segs.forEach(s=>{const l=o[o.length-1];if(l&&s.start<=l.end+g)l.end=Math.max(l.end,s.end);else o.push({...s})});return o};
+ const evSegs=e=>e.type==='hl'&&cut&&e.kills&&e.kills.length>1
+  ?norm(e.kills.map(t=>({start:Math.max(1,t-B),end:t+A})),G)
+  :[{start:Math.max(1,e.tick-B),end:(e.endTick||e.tick)+A}];
+ const items=sel.map(e=>({e,segs:evSegs(e)})).sort((x,y)=>x.segs[0].start-y.segs[0].start),out=[];
+ items.forEach(it=>{const l=out[out.length-1];
+  if(mg&&l&&l.round===it.e.round&&it.segs[0].start<=Math.max(...l.segs.map(s=>s.end))){l.segs.push(...it.segs);l.n++}
+  else out.push({segs:[...it.segs],round:it.e.round,type:it.e.type,title:it.e.title,n:1})});
+ out.forEach(c=>{c.segs=norm(c.segs,0);c.start=c.segs[0].start;c.end=c.segs[c.segs.length-1].end;if(c.n>1)c.title=c.n+' момента'});
+ if($('#joinall').checked&&out.length>1){const segs=norm(out.flatMap(c=>c.segs),0);return [{segs,start:segs[0].start,end:segs[segs.length-1].end,round:out[0].round,type:'join',title:sel.length+' момента в одном клипе',n:sel.length}]}
+ return out}
+function summary(){
+ const sel=ev.filter(e=>e.on),clips=buildClips(sel),n=clips.length,b=+$('#b').value,a=+$('#a').value;
+ $('#qv').textContent=Q[$('#q').value-1];$('#bv').textContent=b+' с';$('#av').textContent=a+' с';
+ const sec=Math.round(clips.reduce((t,c)=>t+c.segs.reduce((u,s)=>u+s.end-s.start,0)/64,0)),min=Math.ceil(sec/60);
+ $('#gv').textContent=$('#gap').value+' с';$('#aov').textContent=$('#aoff').value+' мс';
+ $('#gs-video').textContent=$('#res').value+' · '+fps+' к/с · '+Q[$('#q').value-1];$('#gs-mom').textContent=$('#b').value+' с до · '+$('#a').value+' с после'+($('#joinall').checked?' · один клип':'');$('#gs-aud').textContent=$('#audio').checked?'звук игры':'без звука';$('#reslabel').textContent=$('#gmode').value==='fs'?'Разрешение видео (игра на весь экран)':'Разрешение игры и видео';
+ const mb=Math.round(sec*[4,8,16,30,70][$('#q').value-1]*(fps/60)/8);
+ $('#cnt').textContent='Выбрано: '+sel.length;
+ $('#sum').innerHTML=`Клипов: <b>${n}</b><br>Длина: <b>${sec} с</b><br>Запись займёт: <b>≈ ${min||0} мин</b> (в реальном времени)<br>Размер: <b>≈ ${mb} МБ</b>${+$('#outh').value?'<br>Выход: <b>'+$('#outh').selectedOptions[0].text.split(' ·')[0]+'</b>, обработка после записи':''}`;
+ if(phase==='idle')$('#go').disabled=!n;}
+['q','b','a'].forEach(i=>$('#'+i).oninput=summary);
+$('#gmode').onchange=summary;$('#res').onchange=()=>{fillOut($('#outh').value);summary()};$('#outh').onchange=summary;$('#aoff').oninput=summary;$('#codec').onchange=summary;
+let gameState='off'; // off | starting | on
+function setGame(st){gameState=st;const b=$('#game');
+ b.disabled=st==='starting';
+ b.textContent=st==='off'?'Запустить игру':st==='starting'?'Запускаю CS2…':'Закрыть игру';
+ b.classList.toggle('stop',st==='on');
+ $('#go').style.display=st==='on'?'block':'none';$('#rdemo').style.display=st==='on'?'block':'none';
+ if(st!=='on')phase='idle';else summary();}
+$('#game').onclick=async()=>{
+ if(gameState==='off'){
+  setGame('starting');$('#open').style.display='none';$('#msg').textContent='Запускаю игру и демку. Первый запуск может занять пару минут.';
+  const r=await api.launch(DEMOPATH,$('#res').value,$('#gmode').value,PW+'×'+PH);
+  if(!r.ok){setGame('off');$('#msg').textContent=r.error;return}
+  setGame('on');$('#msg').textContent='Дождитесь, пока в игре загрузится демка и появится картинка, затем нажмите «Начать запись». Во время записи не трогайте мышь и клавиатуру.';
+ }else if(gameState==='on'){
+  if(phase==='rec')api.cancel();
+  $('#msg').textContent='Закрываю игру…';await api.closeGame();setGame('off');$('#msg').textContent='Игра закрыта.';
+ }};
+api.onGameClosed(()=>{if(gameState!=='off'){setGame('off');$('#msg').textContent='Игра закрыта. Нажмите «Запустить игру», чтобы открыть её снова.'}});
+$('#go').onclick=async()=>{
+ if(phase==='rec'){api.cancel();return}
+ const sel=ev.filter(e=>e.on);
+ if(!sel.length){$('#msg').textContent='Отметьте хотя бы одно событие.';return}
+ const audioOn=$('#audio').checked;
+ phase='rec';$('#go').textContent='Остановить';$('#game').disabled=true;$('#bar').style.display='block';
+ const r=await api.record({demo:DEMOPATH,clips:buildClips(sel),account:(BigInt(player.steamid)-76561197960265728n).toString(),player:player.name,slot:player.slot,map:MATCH.map,fps,res:$('#res').value,quality:+$('#q').value,codec:$('#codec').value,before:+$('#b').value,after:+$('#a').value,clean:$('#clean').checked,xray:$('#xray').checked,audio:audioOn,outH:+$('#outh').value||0,audioOffset:+$('#aoff').value});
+ phase='idle';$('#go').textContent='Начать запись';$('#bar div').style.width='100%';
+ if(gameState!=='off')$('#game').disabled=false;
+ $('#msg').textContent=(r.error?('Ошибка: '+r.error+' Можно нажать «Перезапустить демо».'):(r.cancelled?'Остановлено. Записано клипов: ':'Готово. Записано клипов: ')+r.done.length)+(r.warn?' '+r.warn:'')+(r.unknown&&r.unknown.length?' Игра не знает команд: '+r.unknown.join(', ')+'.':'');
+ $('#open').style.display='inline-block';summary();
+};
+api.onProgress(p=>{$('#bar div').style.width=(p.i/p.n*100)+'%';$('#msg').textContent=p.text});
+$('#open').onclick=()=>api.openFolder();
+const FORMATS={'16:9':[[1280,720],[1600,900],[1920,1080],[2560,1440],[3840,2160]],'16:10':[[1280,800],[1680,1050],[1920,1200],[2560,1600]],'4:3':[[1024,768],[1280,960],[1440,1080],[1600,1200]],'5:4':[[1280,1024]],'21:9':[[2560,1080],[3440,1440]]};
+const PW=Math.round(screen.width*devicePixelRatio),PH=Math.round(screen.height*devicePixelRatio);
+function setCustomRes(){const m=$('#cres').value.match(/^\s*(\d{3,4})\s*[x×*]\s*(\d{3,4})\s*$/i);$('#res').innerHTML=`<option>${m?m[1]+'×'+m[2]:'1920×1080'}</option>`}
+function fillRes(keep){
+ const f=$('#fmt').value;$('#cres').style.display=f==='custom'?'block':'none';
+ if(f==='custom'){setCustomRes();return}
+ let L=FORMATS[f].filter(([w,h])=>w<=PW&&h<=PH);if(!L.length)L=[FORMATS[f][0]];
+ $('#res').innerHTML=L.map(([w,h])=>`<option>${w}×${h}</option>`).join('');
+ const d=L.find(([w])=>w===1920)||L[L.length-1],o=[...$('#res').options].find(x=>x.text===keep);
+ $('#res').value=o?o.text:d[0]+'×'+d[1];fillOut($('#outh').value)}
+function fillOut(keep){const [w,hh]=$('#res').value.split('×').map(Number);
+ const L=[[0,'Как в игре']].concat([1440,2160].filter(x=>x>hh).map(x=>[x,Math.round(w*x/hh/2)*2+'×'+x+' · выше исходного']));
+ $('#outh').innerHTML=L.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+ $('#outh').value=L.some(([v])=>String(v)===String(keep))?keep:'0'}
+$('#fmt').innerHTML=Object.keys(FORMATS).map(k=>`<option>${k}</option>`).join('')+'<option value="custom">Своё разрешение</option>';
+$('#fmt').onchange=()=>{fillRes();summary()};
+$('#cres').oninput=()=>{setCustomRes();summary()};
+$('#merge').onchange=$('#joinall').onchange=summary;$('#cut').onchange=summary;$('#gap').oninput=summary;
+// Собственные настройки программы: запоминаются между запусками
+const SKEY='dc-settings',IDS=['gmode','fmt','res','cres','outh','q','b','a','gap','aoff','codec','merge','joinall','cut','audio','clean','xray'];
+function save(){try{const o={fps};IDS.forEach(i=>{const e=$('#'+i);o[i]=e.type==='checkbox'?e.checked:e.value});localStorage.setItem(SKEY,JSON.stringify(o))}catch{}}
+function load(){try{const o=JSON.parse(localStorage.getItem(SKEY)||'{}');
+ ['gmode','cres','q','b','a','gap','aoff'].forEach(i=>{if(o[i]!=null)$('#'+i).value=o[i]});['merge','joinall','cut','audio','clean','xray'].forEach(i=>{if(o[i]!=null)$('#'+i).checked=o[i]});
+ if(o.fmt&&[...$('#fmt').options].some(x=>x.value===o.fmt))$('#fmt').value=o.fmt;
+ if(o.fps){fps=o.fps;[...$('#fps').children].forEach(x=>x.classList.toggle('on',+x.textContent===fps))}
+ fillRes(o.res);fillOut(o.outh);return}catch{}fillRes()}
+(()=>{const ar=PW/PH;let best='16:9',d=9;for(const[k,v]of Object.entries(FORMATS)){const [w,h]=v[0],x=Math.abs(w/h-ar);if(x<d){d=x;best=k}}$('#fmt').value=best})();
+load();
+const side=document.querySelector('.side');['change','input'].forEach(t=>side.addEventListener(t,save));$('#fps').addEventListener('click',()=>setTimeout(save));
+summary();
+const em=e=>String((e&&e.message)||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
+const smsg=t=>{$('#smsg').style.display=t?'block':'none';$('#smsg').textContent=t||''};
+let SM=[];
+const PHA=svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#4E4E4E"/><circle cx="20" cy="15" r="7" fill="#8a8a8a"/><path d="M6 36c2-9 9-12 14-12s12 3 14 12z" fill="#8a8a8a"/></svg>');
+function setProf(p){$('#pname2').textContent=p?p.name:'Вход не выполнен';$('#pavatar').src=p&&p.avatar?p.avatar:PHA}
+setProf(null);
+function sUi(s){if(s.loggedIn)api.steamProfile().then(setProf).catch(()=>setProf({name:s.name}));else setProf(null);$('#sstate').textContent=s.loggedIn?'Вход выполнен: '+(s.name||''):'Вход не выполнен';
+ $('#sloginbox').style.display=s.loggedIn?'none':'';$('#sload').style.display=s.loggedIn?'':'none';$('#slogout').style.display=s.loggedIn?'':'none';
+ if(!s.loggedIn){$('#smatches').innerHTML='';SM=[]}}
+async function loadMatches(){
+ $('#sload').disabled=true;smsg('Обновляю историю… Если CS2 запущена на этом аккаунте, закройте её.');
+ try{SM=await api.steamMatches();renderMatches();smsg(SM.length?'':'В истории нет матчей.')}
+ catch(e){smsg(em(e)+(SM.length?' Показан сохранённый список.':''))}
+ $('#sload').disabled=false}
+async function showHistory(){const c=await api.steamCached();if(c&&c.length){SM=c;renderMatches()}loadMatches()}
+$('#slogin').onclick=()=>{smsg('');$('#sqr').style.display='flex';$('#sqrtext').textContent='Готовлю QR-код…';$('#sqrimg').removeAttribute('src');api.steamQr()};
+api.onSteamQr(p=>{
+ if(p.state==='qr'){$('#sqrimg').src=p.qr;$('#sqrtext').textContent='Откройте мобильное приложение Steam, найдите сканер QR-кода (раздел Steam Guard) и наведите его на код. Потом подтвердите вход.'}
+ else if(p.state==='scanned')$('#sqrtext').textContent='Код отсканирован. Подтвердите вход в приложении Steam.';
+ else if(p.state==='done'){$('#sqr').style.display='none';sUi({loggedIn:true,name:p.name});showHistory()}
+ else if(p.state==='error')$('#sqrtext').textContent='Не удалось войти: '+p.error});
+$('#slogout').onclick=async()=>{await api.steamLogout();sUi({loggedIn:false});smsg('')};
+$('#sload').onclick=loadMatches;
+function renderMatches(){
+ const RL={win:'ПОБЕДА',loss:'ПОРАЖЕНИЕ',draw:'НИЧЬЯ'};
+ $('#smatches').innerHTML=SM.map((m,i)=>{
+  const d=new Date(m.time*1000).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'}),sc=m.score&&m.score.length===2?m.score:null;
+  return `<div class="mrow ${m.result||''}">${mapTile(m.map)}<div class="mi grow"><b>${esc(mapTitle(m.map))}</b><small>${esc(d)}${m.duration?' · '+Math.round(m.duration/60)+' мин':''}</small></div>
+  <div class="mres">${m.result?`<span class="badge ${m.result}">${RL[m.result]}</span>`:''}${sc?`<b>${sc[0]} : ${sc[1]}</b>`:''}</div>
+  <div class="mst">${m.k!=null?`<span>К/С/П <b>${m.k}/${m.d}/${m.a}</b></span>`:''}${m.hs!=null?`<span>HS <b>${m.hs}%</b></span>`:''}${m.mvps?`<span>MVP <b>${m.mvps}</b></span>`:''}</div>
+  <button class="btn sm" data-i="${i}" ${m.url||m.downloaded?'':'disabled'}>${m.downloaded?'Открыть':m.url?'Скачать и открыть':'Недоступна'}</button></div>`}).join('')}
+$('#smatches').onclick=async e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;const m=SM[b.dataset.i];b.disabled=true;b.textContent='Скачиваю…';
+ try{const p=await api.steamDownload({url:m.url,id:m.id});m.downloaded=true;await openDemo(p);SM=await api.steamCached().then(c=>c.length?c:SM);renderMatches()}
+ catch(err){smsg(em(err));b.disabled=false;b.textContent='Скачать и открыть'}};
+api.onSteamDl(p=>{const i=SM.findIndex(x=>x.id===p.id),b=i>=0&&$('#smatches').querySelector(`button[data-i="${i}"]`);
+ if(b)b.textContent=p.total?'Скачиваю '+Math.min(99,Math.round(p.got/p.total*100))+'%':'Скачано '+Math.round(p.got/1048576)+' МБ'});
+api.onSteamMap(p=>{const m=SM.find(x=>x.id===p.id);if(m&&!m.map){m.map=p.map;renderMatches()}});
+const hideSplash=()=>{const e=document.getElementById('splash');if(e){e.classList.add('off');setTimeout(()=>e.remove(),300)}};setTimeout(hideSplash,2500);
+api.steamStatus().then(s=>{sUi(s);if(s.loggedIn)showHistory()}).finally(()=>requestAnimationFrame(hideSplash));
+api.steamStatus().then(s=>{if(s.loggedIn)api.frStart().then(frSt).catch(()=>{})});
+
+$('#hkbtn').onclick=()=>{if(curStep===4)step(prevStep);else{prevStep=curStep;step(4)}};
+$('#hkback').onclick=()=>step(prevStep);
+$('#wmin').onclick=()=>api.winMin();$('#wmax').onclick=()=>api.winMax();$('#wclose').onclick=()=>api.winClose();
+api.onWinState(s=>{$('#wmax').innerHTML=s.max?'&#10064;':'&#9633;'});
+// Перезапуск демки
+$('#rdemo').onclick=async()=>{
+ if(phase==='rec'){$('#msg').textContent='Сначала остановите запись.';return}
+ pvId++;pvBusy=false;$('#pvall').textContent='▶ Предпросмотр выбранного';
+ $('#rdemo').disabled=true;$('#msg').textContent='Перезапускаю демку… Это может занять до минуты.';
+ try{await api.restartDemo({demo:DEMOPATH});$('#msg').textContent='Демка перезапущена. Можно продолжать.'}catch(e){$('#msg').textContent=em(e)}
+ $('#rdemo').disabled=false};
+// Окно поверх игры и горячие клавиши
+const pretty=a=>String(a||'').replace('Control','Ctrl');
+async function loadUi(){const u=await api.uiGet();$('#ontop').checked=u.ontop!==false;$('#hk-toggle').value=pretty(u.toggle);$('#hk-stop').value=pretty(u.stop);summary()}
+function accelFrom(e){
+ if(['Control','Alt','Shift','Meta'].includes(e.key))return null;
+ if(e.metaKey)return{error:'Клавишу Windows использовать нельзя: она занята системой.'};
+ const m=[];if(e.ctrlKey)m.push('Control');if(e.altKey)m.push('Alt');if(e.shiftKey)m.push('Shift');
+ const c=e.code;let k=null;
+ if(/^Key[A-Z]$/.test(c))k=c.slice(3);else if(/^Digit\d$/.test(c))k=c.slice(5);else if(/^F([1-9]|1\d|2[0-4])$/.test(c))k=c;
+ else k={ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Space:'Space',Insert:'Insert',Home:'Home',End:'End',PageUp:'PageUp',PageDown:'PageDown'}[c];
+ if(!k)return{error:'Эту клавишу использовать нельзя. Подойдут буквы, цифры, F1–F24 и стрелки.'};
+ if(m.length<2)return{error:'Нужны минимум два модификатора (Ctrl, Alt, Shift): так сочетание не помешает ни игре, ни Windows.'};
+ return{acc:[...m,k].join('+')}}
+['toggle','stop'].forEach(k=>{const el=$('#hk-'+k);el.classList.add('hk');
+ el.addEventListener('keydown',async e=>{
+  e.preventDefault();if(e.key==='Escape'){el.blur();return}
+  const a=accelFrom(e);if(!a)return;
+  const hm=$('#hk-msg');
+  if(a.error){hm.textContent=a.error;hm.classList.add('err');return}
+  const res=await api.uiSet({[k]:a.acc});
+  if(res[k]){hm.classList.remove('err');hm.textContent='Сохранено: '+pretty(a.acc)+'.';el.value=pretty(a.acc);summary()}
+  else{hm.classList.add('err');hm.textContent='Это сочетание занято другой программой или уже используется здесь. Выберите другое.'}})});
+$('#ontop').addEventListener('change',()=>{api.uiSet({ontop:$('#ontop').checked});summary()});
+loadUi();
+$('#xray').addEventListener('change',()=>{if(gameState==='on')api.xray($('#xray').checked)}); // сразу применяем в запущенной игре
+const GK='dc-groups'; // какие группы настроек раскрыты
+try{const g=JSON.parse(localStorage.getItem(GK)||'{}');document.querySelectorAll('.grp').forEach(d=>{d.open=!!g[d.dataset.g]})}catch{}
+document.querySelectorAll('.grp').forEach(d=>d.addEventListener('toggle',()=>{try{const g={};document.querySelectorAll('.grp').forEach(x=>g[x.dataset.g]=x.open);localStorage.setItem(GK,JSON.stringify(g))}catch{}}));
+summary();
+</script>
+<script src="chat.js"></script>
+<script src="update.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+# Собирает setup.exe и публикует новую версию, когда в package.json меняется номер версии.
+name: release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Проверить, выходила ли уже эта версия
+        id: v
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$(gh release view "v$VERSION" --json isDraft -q .isDraft 2>/dev/null)" = "false" ]; then
+            echo "new=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.v.outputs.new == 'yes'
+        run: npm ci
+      - name: Проверить, что FFmpeg скачался
+        if: steps.v.outputs.new == 'yes'
+        run: node -e "require('fs').accessSync(require('ffmpeg-static'))"
+      - if: steps.v.outputs.new == 'yes'
+        run: npx electron-builder --win --x64 --publish always -c.publish.provider=github -c.publish.releaseType=release -c.publish.owner=${{ github.repository_owner }} -c.publish.repo=${{ github.event.repository.name }}
