@@ -1,6 +1,6 @@
 {
   "name": "demo-clipper",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Нарезка моментов из демок CS2",
   "main": "main.js",
   "dependencies": {
@@ -35,6 +35,7 @@
     "files": [
       "*.js",
       "renderer/**",
+      "assets/**",
       "package.json"
     ],
     "asarUnpack": [

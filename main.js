@@ -4,12 +4,16 @@ const gamecfg = require('./gamecfg');
 const steam = require('./steam');
 const friends = require('./friends');
 const profile = require('./profileStore');
+const settings = require('./settings');
+const cleanup = require('./cleanup');
+const setupBackground = require('./background');
+let back = null, quitting = false;
 const { icons } = require('./icons');
 const setupUpdater = require('./updater');
 let win;
 // Не даём запустить вторую копию: она спорит с первой за файлы кэша (ошибка 0x20)
 if (!app.requestSingleInstanceLock()) app.exit(0);
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('second-instance', () => { if (back) back.open(); });
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -38,7 +42,7 @@ function showWin() {
   setTimeout(go, 400);
   setTimeout(() => { if (win && !win.isDestroyed()) { win.flashFrame(false); applyTop(); } }, 900);
 }
-function toggleWin() { if (!win || win.isDestroyed()) return; if (win.isMinimized() || !win.isVisible() || !win.isFocused()) showWin(); else win.minimize(); }
+function toggleWin() { if (!win || win.isDestroyed() || (back && back.isBg())) { if (back) back.open(); return; } if (win.isMinimized() || !win.isVisible() || !win.isFocused()) showWin(); else win.minimize(); }
 async function stopAll() { try { await rec.cancel(); } catch {} try { rec.stopPreview(); } catch {} showWin(); }
 function applyHotkeys() {
   globalShortcut.unregisterAll();
@@ -48,16 +52,21 @@ function applyHotkeys() {
   }
   return res;
 }
-function createWindow() {
+function createWindow(bg) {
   const w = win = new BrowserWindow({
     width: 1180, height: 820, minWidth: 640, minHeight: 480, frame: false, show: false, backgroundColor: '#0d0b0c', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, backgroundThrottling: false },
   });
   w.on('maximize', () => w.webContents.send('win-state', { max: true }));
   w.on('unmaximize', () => w.webContents.send('win-state', { max: false }));
-  w.once('ready-to-show', () => w.show());
-  setTimeout(() => { if (!w.isDestroyed() && !w.isVisible()) w.show(); }, 3000);
-  w.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  if (!bg) {
+    w.once('ready-to-show', () => w.show());
+    setTimeout(() => { if (!w.isDestroyed() && !w.isVisible()) w.show(); }, 3000);
+  }
+  // С треем крестик закрывает окно, но не программу. Пока открыта игра или идёт запись, окно только прячется
+  w.on('close', e => { if (!quitting && settings.all().tray && (rec.isSpawned() || recording)) { e.preventDefault(); w.hide(); } });
+  w.on('closed', () => { if (win === w) win = null; if (back) back.gone(); });
+  w.loadFile(path.join(__dirname, 'renderer', 'index.html'), bg ? { query: { bg: '1' } } : undefined);
 }
 
 ipcMain.handle('pick', async () => {
@@ -84,7 +93,11 @@ ipcMain.handle('parse', async (_e, file) => {
 // Профиль: статистика по разобранным демкам
 const demosDir = () => path.join(app.getPath('userData'), 'demos');
 const matchTime = file => { const m = steam.cached().find(x => file.endsWith(`match_${x.id}.dem`)); return m && m.time ? m.time * 1000 : 0; };
-ipcMain.handle('profile-data', async () => { const me = await steam.me(); return { me, matches: profile.list(me), missing: me ? profile.missing(me, demosDir()).length : 0 }; });
+ipcMain.handle('profile-data', async () => {
+  const me = await steam.me();
+  if (me) profile.remember(me, steam.cached());
+  return { me, matches: profile.list(me), history: me ? profile.history(me) : [], missing: me ? profile.missing(me, demosDir()).length : 0 };
+});
 let scanning = false;
 ipcMain.handle('profile-scan', async e => {
   const me = await steam.me();
@@ -156,7 +169,19 @@ ipcMain.handle('avatars', async (_e, ids) => {
   return { map: out, err: [...errs].join('; ') };
 });
 
-const OUT = () => path.join(app.getPath('videos'), 'Demo Clipper');
+const OUT = () => settings.outDir();
+ipcMain.handle('settings-get', () => ({ ...settings.all(), lang: settings.lang(), dir: OUT(), autostart: false }));
+ipcMain.handle('settings-set', (_e, patch) => {
+  const v = settings.set(patch);
+  if (back) { back.makeTray(); if ('autoMatches' in patch && v.autoMatches) back.autoMatches(); }
+  if ('cleanDays' in patch || 'maxClipsGB' in patch) steam.me().then(me => cleanup.run(me)).catch(() => {});
+  return { ...v, dir: OUT() };
+});
+ipcMain.handle('pick-dir', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: OUT() });
+  if (!r.canceled) settings.set({ outDir: r.filePaths[0] });
+  return OUT();
+});
 ipcMain.handle('launch', async (_e, demo, res, mode, screen) => {
   fs.mkdirSync(OUT(), { recursive: true }); rec.setLog(path.join(OUT(), 'netcon.log'));
   const r = await rec.launch(demo, res, mode, screen);
@@ -211,13 +236,16 @@ ipcMain.handle('close-game', async () => { await rec.closeGame(); gameOpen = fal
 const toWin = ch => p => { if (win && !win.isDestroyed()) win.webContents.send(ch, p); };
 ipcMain.handle('steam-status', () => steam.status());
 ipcMain.handle('steam-qr', () => { steam.startQR(toWin('steam-qr')); });
-ipcMain.handle('steam-matches', async () => { const l = await steam.listMatches(); steam.resolveMaps(l, toWin('steam-map')); return l; });
+ipcMain.handle('steam-matches', async () => { const l = await steam.listMatches(); profile.remember(await steam.me(), l); steam.resolveMaps(l, toWin('steam-map')); return l; });
 ipcMain.handle('steam-cached', () => { const l = steam.cached(); steam.resolveMaps(l, toWin('steam-map')); return l; });
 ipcMain.handle('steam-profile', () => steam.profile());
 ipcMain.handle('steam-download', (_e, o) => steam.downloadDemo(o.url, o.id, toWin('steam-dl')));
 ipcMain.handle('steam-logout', () => { friends.stop(); return steam.logout(); });
 // Друзья
-friends.setOnEvent((ch, p) => { if (win && !win.isDestroyed()) win.webContents.send(ch, p); });
+friends.setOnEvent((ch, p) => {
+  if (back && back.friendEvent(ch, p)) return; // окно ещё открывается: событие отдадим, когда будет готово
+  if (win && !win.isDestroyed()) win.webContents.send(ch, p);
+});
 ipcMain.handle('fr-start', () => friends.start());
 ipcMain.handle('fr-list', () => friends.list());
 ipcMain.handle('fr-clips', () => friends.clips(OUT()));
@@ -256,12 +284,16 @@ app.whenReady().then(() => {
   gamecfg.init(path.join(app.getPath('userData'), 'game-backup'));
   rec.setHooks({ before: gamecfg.backup, after: gamecfg.restore });
   loadUi();
+  app.setAppUserModelId('com.democlipper.app'); // без этого Windows не показывает уведомления
   createWindow();
+  back = setupBackground({ win: () => (win && !win.isDestroyed() ? win : null), create: createWindow, show: showWin, friends, steam, profile, cleanup, parse: parseInWorker, busy: () => recording || rec.isSpawned() });
+  back.makeTray();
   applyHotkeys();
   // Во время записи или при открытой игре обновление не ставим: сначала нужно вернуть настройки игры
   setupUpdater({ send: toWin('update'), busy: () => (recording ? 'Дождитесь окончания записи.' : rec.isSpawned() ? 'Сначала закройте игру кнопкой в программе.' : '') });
   setTimeout(() => gamecfg.restoreStale(), 1500); // не тормозим запуск
 });
 app.on('will-quit', () => globalShortcut.unregisterAll());
-app.on('before-quit', async e => { if (rec.isSpawned()) { e.preventDefault(); await rec.closeGame(); app.exit(0); } });
-app.on('window-all-closed', () => app.quit());
+app.on('before-quit', async e => {
+  quitting = true; if (rec.isSpawned()) { e.preventDefault(); await rec.closeGame(); app.exit(0); } });
+app.on('window-all-closed', () => { if (!settings.all().tray) app.quit(); });

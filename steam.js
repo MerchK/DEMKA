@@ -220,7 +220,12 @@ async function profile() {
   return p;
 }
 const doFetch = u => (net ? net.fetch(u) : fetch(u));
-async function downloadDemo(url, id, send) {
+const loading = new Map(); // одна демка не скачивается дважды одновременно
+function downloadDemo(url, id, send) {
+  if (!loading.has(id)) loading.set(id, fetchDemo(url, id, send).finally(() => loading.delete(id)));
+  return loading.get(id);
+}
+async function fetchDemo(url, id, send) {
   if (!/^https?:\/\/[\w.-]+\.valve\.net\//i.test(url)) throw new Error('Неожиданная ссылка на демку.'); // скачиваем только с серверов Valve
   fs.mkdirSync(demosDir(), { recursive: true });
   const out = path.join(demosDir(), `match_${id}.dem`);

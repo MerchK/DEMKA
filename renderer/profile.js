@@ -21,7 +21,7 @@
   };
 
   // ===== Профиль =====
-  let data = { matches: [] }, sec = 'main', who = null;
+  let data = { matches: [], history: [] }, sec = 'main', who = null;
   const SECTIONS = [['main', 'Обзор'], ['weapons', 'Оружие'], ['maps', 'Карты'], ['clutch', 'Клатчи'], ['util', 'Гранаты'], ['matches', 'Матчи'], ['mates', 'Напарники']];
   const RANKS = ['Без звания', 'Silver I', 'Silver II', 'Silver III', 'Silver IV', 'Silver Elite', 'Silver Elite Master', 'Gold Nova I', 'Gold Nova II', 'Gold Nova III', 'Gold Nova Master',
     'Master Guardian I', 'Master Guardian II', 'Master Guardian Elite', 'Distinguished Master Guardian', 'Legendary Eagle', 'Legendary Eagle Master', 'Supreme Master First Class', 'Global Elite'];
@@ -92,7 +92,7 @@
     matches(t, list) {
       return table(['Карта', 'Дата', 'Итог', 'Счёт', 'У / С / П', 'ADR', 'Рейтинг'], list.map(m => {
         const s = total([m]);
-        return [esc(mapTitle(m.map)), new Date(m.time).toLocaleDateString('ru-RU'), m.result ? `<span class="badge ${m.result}">${RL[m.result]}</span>` : '–', m.score ? m.score.join(' : ') : '–', `${s.k} / ${s.d} / ${s.a}`, Math.round(div(s.dmg, s.rounds)), f2(rating(s))];
+        return [esc(mapTitle(m.map)), new Date(m.time).toLocaleDateString(LOC()), m.result ? `<span class="badge ${m.result}">${RL[m.result]}</span>` : '–', m.score ? m.score.join(' : ') : '–', `${s.k} / ${s.d} / ${s.a}`, Math.round(div(s.dmg, s.rounds)), f2(rating(s))];
       }));
     },
     mates(t, list) {
@@ -103,11 +103,47 @@
     },
   };
 
+  // Все матчи: история Steam (накопленная) плюс разобранные демки
+  function merged() {
+    const all = new Map();
+    for (const m of data.history) all.set(m.id, { id: m.id, time: m.time * 1000, map: m.map, result: m.result, score: m.score, k: m.k, d: m.d, a: m.a, mvps: m.mvps || 0, hs: m.k > 0 && m.hs != null ? Math.round(m.hs * m.k / 100) : null });
+    for (const m of data.matches) all.set(m.id, { id: m.id, time: m.time, map: m.map, result: m.result, score: m.score, k: m.stats.k, d: m.stats.d, a: m.stats.a, mvps: m.stats.mvps || 0, hs: m.stats.hs });
+    return [...all.values()].filter(m => m.k != null).sort((a, b) => b.time - a.time);
+  }
+  function sum(list) {
+    const t = { matches: list.length, k: 0, d: 0, a: 0, mvps: 0, hs: 0, hsKills: 0, win: 0, loss: 0, draw: 0 };
+    for (const m of list) {
+      t.k += m.k; t.d += m.d; t.a += m.a; t.mvps += m.mvps;
+      if (m.hs != null) { t.hs += m.hs; t.hsKills += m.k; }
+      if (m.result) t[m.result]++;
+    }
+    return t;
+  }
+  function renderAll(list) {
+    const t = sum(list), names = [...new Set(list.map(m => m.map))];
+    const maps = names.map(n => { const l = list.filter(m => m.map === n), s = sum(l); return [esc(mapTitle(n)), l.length, `${s.win} / ${s.loss} / ${s.draw}`, pct(s.win, l.length), f2(div(s.k, s.d)), f1(div(s.k, l.length))]; }).sort((a, b) => b[1] - a[1]);
+    return '<h3>Итого</h3>' + cards([[t.matches, 'матчей'], [pct(t.win, t.matches), 'Доля побед'], [`${t.win} / ${t.loss} / ${t.draw}`, 'П / Пр / Н'], [f2(div(t.k, t.d)), 'K/D'], [`${t.k} / ${t.d} / ${t.a}`, 'У / С / П'],
+      [f1(div(t.k, t.matches)), 'Убийств за матч'], [pct(t.hs, t.hsKills), 'Убийства в голову'], [t.mvps, 'MVP']])
+      + '<h3>Карты</h3>' + table(['Карта', 'Матчи', 'П / Пр / Н', 'Победы', 'K/D', 'Убийств за матч'], maps)
+      + '<h3>Матчи</h3>' + table(['Карта', 'Дата', 'Итог', 'Счёт', 'У / С / П', 'K/D'], list.map(m => [esc(mapTitle(m.map)), new Date(m.time).toLocaleDateString(LOC()), m.result ? `<span class="badge ${m.result}">${RL[m.result]}</span>` : '–', m.score && m.score.length === 2 ? m.score.join(' : ') : '–', `${m.k} / ${m.d} / ${m.a}`, f2(div(m.k, m.d))]));
+  }
+  let src = 'demos';
   function render() {
-    const map = $('#pmap').value, list = data.matches.filter(m => !map || m.map === map);
+    const map = $('#pmap').value, n = +$('#pcount').value || Infinity;
+    $('#psrc').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.src === src));
+    const list = data.matches.filter(m => !map || m.map === map).slice(0, n);
+    if (src === 'all') {
+      const l = merged().filter(m => !map || m.map === map).slice(0, n), t = sum(l);
+      $('#proftabs').innerHTML = '';
+      $('#profhead').innerHTML = who ? `<div class="phead"><img src="${who.avatar || PHA}" alt=""><div><b>${esc(who.name)}</b></div></div>` : '';
+      $('#profnote').textContent = `Всего накоплено матчей: ${merged().length}. Steam отдаёт только последние матчи, поэтому история растёт с этой версии.`;
+      $('#profbody').innerHTML = t.matches ? renderAll(l) : '<p class="hint">Матчей пока нет. Войдите в Steam и обновите список матчей.</p>';
+      return;
+    }
+    $('#profnote').textContent = `Статистика считается по демкам, разобранным на этом компьютере: ${data.matches.length}.`;
     $('#proftabs').innerHTML = SECTIONS.map(([k, n]) => `<button class="tab ${sec === k ? 'on' : ''}" data-s="${k}">${n}</button>`).join('');
     const t = list.length ? total(list) : null;
-    const last = data.matches.find(m => m.stats.rank), rank = last ? (last.stats.rankType === 11 ? `Premier ${last.stats.rank.toLocaleString('ru-RU')}` : `${RANKS[last.stats.rank] || last.stats.rank} (${esc(mapTitle(last.map))})`) : '';
+    const last = data.matches.find(m => m.stats.rank), rank = last ? (last.stats.rankType === 11 ? `Premier ${last.stats.rank.toLocaleString(LOC())}` : `${RANKS[last.stats.rank] || last.stats.rank} (${esc(mapTitle(last.map))})`) : '';
     $('#profhead').innerHTML = who ? `<div class="phead"><img src="${who.avatar || PHA}" alt=""><div><b>${esc(who.name)}</b><br><small>${esc(rank)}</small></div>${t ? `<div class="kpi">
       <div><b>${t.matches}</b><small>матчей</small></div><div><b>${pct(t.win, t.matches)}</b><small>${t.win} / ${t.loss} / ${t.draw}</small></div><div><b>${f2(rating(t))}</b><small>рейтинг</small></div><div><b>${f2(div(t.k, t.d))}</b><small>K/D</small></div></div>` : ''}</div>` : '';
     $('#profbody').innerHTML = t ? VIEW[sec](t, list) : `<p class="hint">${data.me ? 'Статистики пока нет. Скачайте и откройте матч из списка или нажмите «Разобрать».' : 'Войдите в Steam через QR-код, чтобы видеть свою статистику.'}</p>`;
@@ -116,14 +152,14 @@
   async function loadProfile() {
     data = await api.profileData();
     who = data.me ? (await api.steamProfile().catch(() => null)) || { name: 'Вы' } : null;
-    const maps = [...new Set(data.matches.map(m => m.map))], keep = $('#pmap').value;
+    const maps = [...new Set([...data.matches, ...data.history].map(m => m.map).filter(Boolean))], keep = $('#pmap').value;
     $('#pmap').innerHTML = '<option value="">Все карты</option>' + maps.map(m => `<option value="${esc(m)}">${esc(mapTitle(m))}</option>`).join('');
     $('#pmap').value = maps.includes(keep) ? keep : '';
-    $('#profnote').textContent = `Статистика считается по демкам, разобранным на этом компьютере: ${data.matches.length}.`;
     $('#profscan').hidden = !data.missing; $('#profscan').textContent = `Разобрать скачанные демки (${data.missing})`;
     render();
   }
-  $('#pmap').onchange = render;
+  $('#pmap').onchange = $('#pcount').onchange = render;
+  $('#psrc').onclick = e => { const b = e.target.closest('button'); if (b) { src = b.dataset.src; render(); } };
   $('#proftabs').onclick = e => { const b = e.target.closest('.tab'); if (b) { sec = b.dataset.s; render(); } };
   $('#profscan').onclick = async () => {
     $('#profscan').disabled = true;
@@ -144,8 +180,8 @@
     if (tab !== want) return;
     items = list;
     $('#momgrid').innerHTML = items.length ? items.map((c, i) => want === 'mine'
-      ? `<div class="mcard"><b>${esc(c.map ? mapTitle(c.map) + ' · ' : '')}${esc(c.t)}</b><small>${mb(c.size)} · ${new Date(c.mtime).toLocaleDateString('ru-RU')}</small><button class="ghost" data-i="${i}">Показать в папке</button></div>`
-      : `<div class="mcard"><b>${esc(c.map ? mapTitle(c.map) + ' · ' : '')}${esc(c.title)}</b><small>от ${esc(c.name)} · ${new Date(c.time).toLocaleDateString('ru-RU')} · ${mb(c.size)}</small><video controls preload="metadata" src="${esc(c.url)}" data-i="${i}"></video>
+      ? `<div class="mcard"><b>${esc(c.map ? mapTitle(c.map) + ' · ' : '')}${esc(c.t)}</b><small>${mb(c.size)} · ${new Date(c.mtime).toLocaleDateString(LOC())}</small><button class="ghost" data-i="${i}">Показать в папке</button></div>`
+      : `<div class="mcard"><b>${esc(c.map ? mapTitle(c.map) + ' · ' : '')}${esc(c.title)}</b><small>от ${esc(c.name)} · ${new Date(c.time).toLocaleDateString(LOC())} · ${mb(c.size)}</small><video controls preload="metadata" src="${esc(c.url)}" data-i="${i}"></video>
          <div class="foot"><button class="like ${c.like ? 'on' : ''}" data-like="${i}" title="Нравится">${c.like ? '♥' : '♡'}</button><button class="ghost" data-i="${i}">Показать в папке</button></div></div>`).join('')
       : `<p class="hint">${want === 'mine' ? 'Пока нет записанных клипов.' : 'Здесь появятся моменты, которые вам прислали друзья.'}</p>`;
   }

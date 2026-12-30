@@ -34,4 +34,18 @@ function missing(me, demos) {
     return fs.readdirSync(demos).filter(f => /\.dem$/i.test(f)).map(f => path.join(demos, f)).filter(f => !fs.existsSync(fileOf(me, idOf(f))));
   } catch { return []; }
 }
-module.exports = { save, list, missing, idOf };
+const has = (me, id) => fs.existsSync(fileOf(me, id));
+// История матчей из Steam. Steam отдаёт только последние несколько, поэтому накапливаем их здесь
+const histFile = me => path.join(app.getPath('userData'), `history_${String(me).replace(/\D/g, '')}.json`);
+const history = me => { try { return JSON.parse(fs.readFileSync(histFile(me), 'utf8')); } catch { return []; } };
+function remember(me, matches) {
+  if (!me || !Array.isArray(matches)) return;
+  const all = new Map(history(me).map(m => [m.id, m]));
+  for (const m of matches) {
+    const { url, downloaded, ...keep } = m;
+    const old = all.get(m.id) || {};
+    all.set(m.id, { ...old, ...keep, map: keep.map || old.map || '' });
+  }
+  try { fs.writeFileSync(histFile(me), JSON.stringify([...all.values()].sort((a, b) => b.time - a.time))); } catch {}
+}
+module.exports = { save, list, missing, idOf, has, history, remember };

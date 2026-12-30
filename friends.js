@@ -268,7 +268,7 @@ function incoming(friend, text) {
     writeJson('invites.json', inv);
   }
   const u = unreadAll(); u[friend] = (u[friend] || 0) + 1; writeJson('unread.json', u);
-  emit('friends-message', { friend, unread: unread() });
+  emit('friends-message', { friend, unread: unread(), clip: !!c, text: c ? [c.map, c.title].filter(Boolean).join(' · ') : String(text).slice(0, 120) });
 }
 function startRelay() {
   if (!relay) relay = createRelay(signal, session.log);

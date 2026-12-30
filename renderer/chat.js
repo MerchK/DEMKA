@@ -60,7 +60,7 @@ function clipCard(m){
  return `${title}${err}<button class="btn sm" data-a="get" data-id="${esc(c.id)}">${d?'Повторить':'Загрузить и смотреть'}</button>`;
 }
 function msgFoot(m){
- const time=new Date(m.time).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+ const time=new Date(m.time).toLocaleString(LOC(),{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
  const like=m.clip?(m.mine?(m.like?'<span class="liked">♥ Понравилось</span>':''):`<button class="like ${m.like?'on':''}" data-a="like" data-id="${esc(m.clip.id)}" title="Нравится">${m.like?'♥':'♡'}</button>`):'';
  return `<div class="foot">${like}<time>${time}${m.mine&&m.status?` · <i class="st-${m.status==='Отправлено'?'sent':'ok'}">${m.status==='Отправлено'?'✓':'✓✓'} ${m.status}</i>`:''}</time></div>`;
 }
@@ -254,4 +254,11 @@ async function onAnswer(p){
   if(open.error)return dlFail(p.rid,open.error);
   x.arm(30000,NAT_FAIL);dlSet(x.clip.id,{text:'Устанавливаю прямое соединение…'});
   x.pc.setRemoteDescription({type:'answer',sdp:p.sdp}).catch(()=>dlFail(p.rid,NAT_FAIL));
+}
+
+// ===== Работа в трее: невидимое окно только передаёт клипы и закрывается =====
+let BG=new URLSearchParams(location.search).has('bg');
+if(BG){
+ api.frStart().then(async s=>{frSt(s);api.bgReady();await findPending();chRender()});
+ setInterval(()=>{if(BG)api.bgIdle(!RUN&&!PEERS.size&&![...JOBS.values()].some(j=>(j.manual||autoOn())&&j.tries<12&&j.next<=Date.now()+30000))},5000);
 }

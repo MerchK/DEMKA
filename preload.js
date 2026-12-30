@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld('api', {
   p2pRead: (rid, off, len) => ipcRenderer.invoke('p2p-read', rid, off, len),
   onFr: fn => { for (const c of ['friends-state', 'friends-changed', 'friends-unread', 'friends-message', 'friends-status', 'p2p-serve', 'p2p-answer']) ipcRenderer.on(c, (_e, p) => fn(c, p)); },
   pathFor: f => webUtils.getPathForFile(f),
+  settingsGet: () => ipcRenderer.invoke('settings-get'), settingsSet: v => ipcRenderer.invoke('settings-set', v), pickDir: () => ipcRenderer.invoke('pick-dir'),
+  bgReady: () => ipcRenderer.invoke('bg-ready'), bgIdle: v => ipcRenderer.invoke('bg-idle', v), onForeground: f => ipcRenderer.on('foreground', () => f()),
   profileData: () => ipcRenderer.invoke('profile-data'), profileScan: () => ipcRenderer.invoke('profile-scan'),
   onProfileProgress: f => ipcRenderer.on('profile-progress', (_e, p) => f(p)), weaponIcons: keys => ipcRenderer.invoke('weapon-icons', keys),
   frLike: (f, id, on) => ipcRenderer.invoke('fr-like', f, id, on), frViewed: (f, id) => ipcRenderer.invoke('fr-viewed', f, id),
