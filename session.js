@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
+const steamApi = require('./steamApi');
 
 const WAYS = [
   { name: 'обычное', opt: {} },
@@ -39,6 +40,7 @@ function connect(tok) {
   const SteamUser = require('steam-user');
   const w = WAYS[way];
   const c = new SteamUser({ dataDirectory: null, autoRelogin: false, ...w.opt });
+  steamApi.attach(c, log);
   log(`подключаюсь (${w.name}), steam-user ${c.packageVersion || '?'}`);
   return new Promise((resolve, reject) => {
     let done = false;
