@@ -32,4 +32,5 @@ jobs:
         if: steps.v.outputs.new == 'yes'
         run: node -e "require('fs').accessSync(require('ffmpeg-static'))"
       - if: steps.v.outputs.new == 'yes'
-        run: npx electron-builder --win --x64 --publish always -c.publish.provider=github -c.publish.releaseType=release -c.publish.owner=${{ github.repository_owner }} -c.publish.repo=${{ github.event.repository.name }}
+        shell: bash
+        run: npx electron-builder --win --x64 --publish always -c.publish.provider=github -c.publish.releaseType=release -c.publish.owner="${{ github.repository_owner }}" -c.publish.repo="${{ github.event.repository.name }}"
